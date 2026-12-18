@@ -35,7 +35,7 @@ def test_parse_sources(backend):
     s1 = sources["99.28.14.242"]
     assert s1.address == "99.28.14.242"
     assert s1.mode == SourceMode.SERVER
-    assert s1.state == SourceState.OUTLIER
+    assert s1.state == SourceState.UNSELECTED
     assert s1.stratum == 1
     assert s1.poll_interval_sec == 1024  # 2^10
     assert s1.reachability == 377

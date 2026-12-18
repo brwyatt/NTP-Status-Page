@@ -22,9 +22,9 @@ MODE_MAP = {
 STATE_MAP = {
     "*": SourceState.SYSTEM_PEER,
     "+": SourceState.CANDIDATE,
-    "x": SourceState.OUTLIER,
-    "-": SourceState.OUTLIER,
-    "~": SourceState.OUTLIER,
+    "-": SourceState.UNSELECTED,
+    "x": SourceState.FALSETICKER,
+    "~": SourceState.VARIABLE,
     "?": SourceState.UNREACHABLE,
 }
 

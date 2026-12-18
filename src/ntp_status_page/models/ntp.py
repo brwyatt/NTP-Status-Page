@@ -18,7 +18,9 @@ class SourceState(enum.StrEnum):
 
     SYSTEM_PEER = "system_peer"  # *
     CANDIDATE = "candidate"  # +
-    OUTLIER = "outlier"  # x, -, ~
+    UNSELECTED = "unselected"  # -
+    FALSETICKER = "falseticker"  # x
+    VARIABLE = "variable"  # ~
     UNREACHABLE = "unreachable"  # ?
     UNKNOWN = "unknown"
 
