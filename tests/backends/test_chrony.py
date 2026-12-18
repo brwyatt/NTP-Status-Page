@@ -44,5 +44,5 @@ def test_parse_sources(backend):
 
     s2 = sources["192.168.1.1"]
     assert s2.mode == SourceMode.SERVER
-    assert s2.state == SourceState.SYSTEM_PEER
+    assert s2.state == SourceState.SELECTED
     assert s2.poll_interval_sec == 64

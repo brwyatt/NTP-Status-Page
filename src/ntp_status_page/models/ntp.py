@@ -16,7 +16,7 @@ class SourceMode(enum.StrEnum):
 class SourceState(enum.StrEnum):
     """The selection state of a time source."""
 
-    SYSTEM_PEER = "system_peer"  # *
+    SELECTED = "selected"  # *
     CANDIDATE = "candidate"  # +
     UNSELECTED = "unselected"  # -
     FALSETICKER = "falseticker"  # x

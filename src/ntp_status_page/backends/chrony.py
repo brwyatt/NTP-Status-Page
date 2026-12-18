@@ -20,7 +20,7 @@ MODE_MAP = {
 }
 
 STATE_MAP = {
-    "*": SourceState.SYSTEM_PEER,
+    "*": SourceState.SELECTED,
     "+": SourceState.CANDIDATE,
     "-": SourceState.UNSELECTED,
     "x": SourceState.FALSETICKER,
