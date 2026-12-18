@@ -1,0 +1,94 @@
+import asyncio
+import logging
+from collections import deque
+from datetime import UTC, datetime
+
+from ntp_status_page.backends.abc import NTPBackend
+from ntp_status_page.models.ntp import NTPDaemonStatus
+
+logger = logging.getLogger(__name__)
+
+
+class NTPCollector:
+    """
+    Background poller and in-memory ring buffer for NTP daemon status.
+    Serves data to API/Web endpoints without directly invoking the backend on each request.
+    """
+
+    def __init__(self, backend: NTPBackend, poll_interval_sec: int = 10, history_minutes: int = 60):
+        self.backend = backend
+        self.poll_interval_sec = poll_interval_sec
+        # Calculate max items based on interval and history length
+        # E.g. 60 minutes * 60 seconds / 10 seconds = 360 items
+        # Note: This is an "optimistic" buffer length. Delays in async execution or
+        # polling timeouts mean the oldest item in the deque might be older than
+        # the configured history_minutes limit.
+        max_items = (history_minutes * 60) // max(1, poll_interval_sec)
+        self.history: deque[NTPDaemonStatus] = deque(maxlen=max_items)
+
+        self._task: asyncio.Task | None = None
+        self._stop_event = asyncio.Event()
+
+    async def start(self) -> None:
+        """Start the background polling task."""
+        if self._task is not None:
+            logger.warning("Collector is already running.")
+            return
+
+        self._stop_event.clear()
+        self._task = asyncio.create_task(self._poll_loop())
+        logger.info(f"Started background NTP collector (interval={self.poll_interval_sec}s).")
+
+    async def stop(self) -> None:
+        """Stop the background polling task."""
+        if self._task is None:
+            return
+
+        logger.info("Stopping background NTP collector...")
+        self._stop_event.set()
+
+        try:
+            # Wait for the task to finish gracefully
+            await asyncio.wait_for(self._task, timeout=5.0)
+        except (TimeoutError, asyncio.CancelledError):
+            self._task.cancel()
+
+        self._task = None
+        logger.info("Background NTP collector stopped.")
+
+    async def _poll_loop(self) -> None:
+        """Internal loop to periodically poll the backend and update the ring buffer."""
+        while not self._stop_event.is_set():
+            try:
+                status = await self.backend.poll_status()
+                self.history.append(status)
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error polling NTP backend: {e}", exc_info=True)
+                # Store a missed/error marker gracefully
+                error_status = NTPDaemonStatus(
+                    timestamp=datetime.now(UTC),
+                    is_running=False,
+                    daemon_name="unknown",
+                    tracking=None,
+                    sources=[],
+                )
+                self.history.append(error_status)
+
+            # Wait for the next interval, breaking early if stopped
+            try:
+                await asyncio.wait_for(self._stop_event.wait(), timeout=self.poll_interval_sec)
+            except TimeoutError:
+                # Normal behavior: timeout means we should poll again
+                pass
+
+    def get_current(self) -> NTPDaemonStatus | None:
+        """Get the most recent status, or None if no data has been collected yet."""
+        if not self.history:
+            return None
+        return self.history[-1]
+
+    def get_history(self) -> list[NTPDaemonStatus]:
+        """Get the full history buffer as a list."""
+        return list(self.history)
