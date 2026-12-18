@@ -20,6 +20,9 @@ class NTPCollector:
         self.poll_interval_sec = poll_interval_sec
         # Calculate max items based on interval and history length
         # E.g. 60 minutes * 60 seconds / 10 seconds = 360 items
+        # Note: This is an "optimistic" buffer length. Delays in async execution or
+        # polling timeouts mean the oldest item in the deque might be older than
+        # the configured history_minutes limit.
         max_items = (history_minutes * 60) // max(1, poll_interval_sec)
         self.history: deque[NTPDaemonStatus] = deque(maxlen=max_items)
 
