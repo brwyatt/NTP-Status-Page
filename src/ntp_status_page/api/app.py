@@ -64,7 +64,10 @@ async def get_host_info(request: Request) -> HostInfo:
 
         # A simple check: if the resolved DNS name differs in the primary hostname segment, it's likely a VIP.
         if server_name:
-            is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
+            if server_name == "localhost" or server_ip == "127.0.0.1":
+                is_vip = False
+            else:
+                is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
 
     return HostInfo(
         hostname=base_info.hostname,
