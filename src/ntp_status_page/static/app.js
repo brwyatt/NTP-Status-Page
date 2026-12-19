@@ -81,10 +81,10 @@ function renderStatus(status) {
             html += `
                 <tr>
                     <td>${src.state}</td>
-                    <td>${src.name}</td>
+                    <td>${src.address}</td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
-                    <td>${src.reachability_octal}</td>
+                    <td>${src.reachability}</td>
                     <td>${src.last_rx_sec}s</td>
                     <td>${src.offset_sec != null ? (src.offset_sec * 1000).toFixed(3) + ' ms' : 'N/A'}</td>
                 </tr>
