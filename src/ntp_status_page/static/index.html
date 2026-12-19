@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NTP Status Page</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>NTP Status Page</h1>
+            <div id="host-info" class="host-info">
+                Loading host info...
+            </div>
+            <div id="server-time" class="server-time">
+                --:--:--
+            </div>
+        </header>
+
+        <main>
+            <section id="status-card" class="card">
+                <h2>Daemon Status</h2>
+                <div id="status-content">
+                    Loading status...
+                </div>
+            </section>
+            
+            <section id="graphs" class="card">
+                <h2>Historical Performance</h2>
+                <div id="graphs-content">
+                    (Graphs placeholder - we can add Chart.js or similar here)
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
