@@ -68,3 +68,6 @@ markers = [
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body", "fastapi.Header", "fastapi.Cookie", "Depends", "Query", "Path", "Body", "Header", "Cookie"]
+
+[project.scripts]
+ntp-status-page = "ntp_status_page.main:cli"
