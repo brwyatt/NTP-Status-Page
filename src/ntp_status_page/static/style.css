@@ -156,3 +156,20 @@ th {
     margin: 0;
     padding-left: 20px;
 }
+
+.reach-bar {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+}
+.reach-block {
+    width: 6px;
+    height: 12px;
+    border-radius: 1px;
+}
+.reach-yes {
+    background-color: #22c55e; /* green */
+}
+.reach-no {
+    background-color: #ef4444; /* red */
+}

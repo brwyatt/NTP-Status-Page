@@ -89,6 +89,18 @@ function renderStatus(status) {
             let stateClass = src.state.toLowerCase();
             let stateTitle = src.state.charAt(0).toUpperCase() + src.state.slice(1);
             
+            let reachOctalStr = src.reachability.toString();
+            let reachVal = parseInt(reachOctalStr, 8);
+            let reachBinStr = reachVal.toString(2).padStart(8, '0');
+            
+            let reachHtml = `<div class="tooltip"><div class="reach-bar">`;
+            for (let i = 0; i < 8; i++) {
+                let bit = reachBinStr[i];
+                let reachClass = bit === '1' ? 'reach-yes' : 'reach-no';
+                reachHtml += `<span class="reach-block ${reachClass}"></span>`;
+            }
+            reachHtml += `</div><span class="tooltiptext">Reach: ${reachOctalStr}</span></div>`;
+            
             html += `
                 <tr>
                     <td>
@@ -100,7 +112,7 @@ function renderStatus(status) {
                     <td>${src.address}</td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
-                    <td>${src.reachability}</td>
+                    <td>${reachHtml}</td>
                     <td>${src.last_rx_sec}s</td>
                     <td>${src.offset_sec != null ? (src.offset_sec * 1000).toFixed(3) + ' ms' : 'N/A'}</td>
                 </tr>

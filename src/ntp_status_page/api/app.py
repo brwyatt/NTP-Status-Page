@@ -80,7 +80,6 @@ async def get_host_info(request: Request) -> HostInfo:
     )
 
 
-
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
@@ -120,14 +119,13 @@ def create_app() -> FastAPI:
             time_iso=now.isoformat(),
         )
 
-
-
-
     # Mount static files for the frontend
     import os
+
     static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
 
     return app
+
 
 app = create_app()
