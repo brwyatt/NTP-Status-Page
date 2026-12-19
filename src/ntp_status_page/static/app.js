@@ -38,6 +38,14 @@ function updateHostInfo(host) {
         html += `<span class="vip-badge">VIP</span>`;
     }
     
+    if (host.listening_ips && host.listening_ips.length > 0) {
+        html += `<div class="ip-list">Listening on port 123 (or all assigned):<ul>`;
+        host.listening_ips.forEach(ipInfo => {
+            html += `<li>${ipInfo.ip} ${ipInfo.rdns ? `(${ipInfo.rdns})` : ''}</li>`;
+        });
+        html += `</ul></div>`;
+    }
+    
     el.innerHTML = html;
 }
 
@@ -78,9 +86,17 @@ function renderStatus(status) {
     
     if (status.sources && status.sources.length > 0) {
         status.sources.forEach(src => {
+            let stateClass = src.state.toLowerCase();
+            let stateTitle = src.state.charAt(0).toUpperCase() + src.state.slice(1);
+            
             html += `
                 <tr>
-                    <td>${src.state}</td>
+                    <td>
+                        <div class="tooltip">
+                            <span class="status-dot ${stateClass}"></span>
+                            <span class="tooltiptext">${stateTitle}</span>
+                        </div>
+                    </td>
                     <td>${src.address}</td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>

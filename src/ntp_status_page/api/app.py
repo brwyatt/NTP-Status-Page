@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from fastapi import Depends, FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 
-from ntp_status_page.api.ip_resolver import resolver
+from ntp_status_page.api.ip_resolver import get_listening_ips, resolver
 from ntp_status_page.backends.chrony import ChronyBackend
 from ntp_status_page.collector.poller import NTPCollector
 from ntp_status_page.models.api import (
@@ -69,12 +69,16 @@ async def get_host_info(request: Request) -> HostInfo:
             else:
                 is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
 
+    listening_ips = await get_listening_ips(resolver)
+
     return HostInfo(
         hostname=base_info.hostname,
         server_ip=server_ip,
         server_name=server_name,
         is_vip=is_vip,
+        listening_ips=listening_ips,
     )
+
 
 
 def create_app() -> FastAPI:
@@ -117,12 +121,6 @@ def create_app() -> FastAPI:
         )
 
 
-
-
-    # Mount static files for the frontend
-    import os
-    static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
-    app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
 
 
     # Mount static files for the frontend

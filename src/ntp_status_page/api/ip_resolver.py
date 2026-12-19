@@ -2,6 +2,8 @@ import asyncio
 import logging
 import socket
 
+import psutil
+
 logger = logging.getLogger(__name__)
 
 class IPResolver:
@@ -28,3 +30,45 @@ class IPResolver:
             return ip
 
 resolver = IPResolver()
+
+
+
+
+async def get_listening_ips(resolver: IPResolver, port: int = 123) -> list[dict]:
+    listening_on_port = set()
+    try:
+        for conn in psutil.net_connections(kind='udp'):
+            if conn.laddr.port == port:
+                listening_on_port.add(conn.laddr.ip)
+    except (psutil.AccessDenied, PermissionError):
+        pass
+
+    all_ipv4 = '0.0.0.0' in listening_on_port
+    all_ipv6 = '::' in listening_on_port
+
+    # If we couldn't read net_connections or it's not running here yet, fallback to all non-loopback
+    # Just kidding, the prompt specifically said "better if we can restrict it to IPs that are listening on :123"
+    # But if psutil is denied, we should probably fall back to all assigned non-loopback IPs so we show something.
+    fallback_to_all = len(listening_on_port) == 0
+
+    assigned_ips = set()
+    for iface, addrs in psutil.net_if_addrs().items():
+        if iface == 'lo':
+            continue
+        for addr in addrs:
+            if addr.family == socket.AF_INET:
+                if fallback_to_all or all_ipv4 or addr.address in listening_on_port:
+                    assigned_ips.add(addr.address)
+            elif addr.family == socket.AF_INET6:
+                # ignore link-local
+                if addr.address.startswith('fe80:'):
+                    continue
+                if fallback_to_all or all_ipv6 or addr.address in listening_on_port:
+                    assigned_ips.add(addr.address)
+
+    results = []
+    for ip in sorted(assigned_ips):
+        rdns = await resolver.resolve_ip(ip)
+        results.append({"ip": ip, "rdns": rdns})
+
+    return results

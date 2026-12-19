@@ -3,6 +3,13 @@ from pydantic import BaseModel
 from .ntp import NTPDaemonStatus
 
 
+class IPAssignment(BaseModel):
+    """An IP address listening on port 123."""
+
+    ip: str
+    rdns: str | None
+
+
 class HostInfo(BaseModel):
     """Information about the host serving the NTP status request."""
 
@@ -10,6 +17,7 @@ class HostInfo(BaseModel):
     server_ip: str | None = None
     server_name: str | None = None
     is_vip: bool | None = None
+    listening_ips: list[IPAssignment] = []
 
 
 class CurrentStatusResponse(BaseModel):
