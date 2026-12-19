@@ -173,3 +173,17 @@ th {
 .reach-no {
     background-color: #ef4444; /* red */
 }
+
+.mode-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    color: #fff;
+}
+.mode-server { background-color: #0ea5e9; } /* sky */
+.mode-peer { background-color: #a855f7; } /* purple */
+.mode-local { background-color: #14b8a6; } /* teal */
+.mode-unknown { background-color: #64748b; } /* slate */

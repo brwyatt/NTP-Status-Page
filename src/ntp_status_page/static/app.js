@@ -73,6 +73,7 @@ function renderStatus(status) {
             <thead>
                 <tr>
                     <th>State</th>
+                    <th>Type</th>
                     <th>Name/IP</th>
                     <th>Stratum</th>
                     <th>Poll</th>
@@ -89,6 +90,13 @@ function renderStatus(status) {
             let stateClass = src.state.toLowerCase();
             let stateTitle = src.state.charAt(0).toUpperCase() + src.state.slice(1);
             
+            const modeInfo = {
+                server: ['SRV', 'Server: upstream source we sync from'],
+                peer: ['PEER', 'Peer: symmetric peer (mutual sync)'],
+                local: ['REF', 'Local reference clock (e.g. GPS/PPS)'],
+            }[src.mode] || ['?', 'Unknown source type'];
+            const modeHtml = `<div class="tooltip"><span class="mode-badge mode-${src.mode}">${modeInfo[0]}</span><span class="tooltiptext">${modeInfo[1]}</span></div>`;
+
             let reachOctalStr = src.reachability.toString();
             let reachVal = parseInt(reachOctalStr, 8);
             let reachBinStr = reachVal.toString(2).padStart(8, '0');
@@ -109,6 +117,7 @@ function renderStatus(status) {
                             <span class="tooltiptext">${stateTitle}</span>
                         </div>
                     </td>
+                    <td>${modeHtml}</td>
                     <td>${src.address}</td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
@@ -119,7 +128,7 @@ function renderStatus(status) {
             `;
         });
     } else {
-        html += `<tr><td colspan="7">No sources found</td></tr>`;
+        html += `<tr><td colspan="8">No sources found</td></tr>`;
     }
     
     html += `</tbody></table>`;
