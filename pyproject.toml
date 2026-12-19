@@ -71,3 +71,6 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 
 [project.scripts]
 ntp-status-page = "ntp_status_page.main:cli"
+
+[tool.setuptools.package-data]
+"ntp_status_page" = ["static/*"]
