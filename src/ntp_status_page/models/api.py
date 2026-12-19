@@ -8,6 +8,8 @@ class HostInfo(BaseModel):
 
     hostname: str
     server_ip: str | None = None
+    server_name: str | None = None
+    is_vip: bool | None = None
 
 
 class CurrentStatusResponse(BaseModel):
@@ -22,3 +24,11 @@ class HistoryResponse(BaseModel):
 
     host: HostInfo
     history: list[NTPDaemonStatus]
+
+
+class TimeResponse(BaseModel):
+    """API response for the server's current time."""
+
+    host: HostInfo
+    time_seconds: float
+    time_iso: str

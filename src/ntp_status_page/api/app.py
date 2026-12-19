@@ -4,7 +4,9 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 
+from ntp_status_page.api.ip_resolver import resolver
 from ntp_status_page.backends.chrony import ChronyBackend
 from ntp_status_page.collector.poller import NTPCollector
 from ntp_status_page.models.api import (
@@ -18,8 +20,8 @@ from ntp_status_page.models.api import (
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
     """Manage the lifecycle of the NTP collector."""
-    # Discover local host information
-    hostname = socket.gethostname()
+    # Discover local host information using FQDN for precise VIP matching
+    hostname = socket.getfqdn()
     host_info = HostInfo(hostname=hostname)
 
     # Initialize the backend and collector
@@ -45,9 +47,31 @@ def get_collector(request: Request) -> NTPCollector:
     return request.state.collector
 
 
-def get_host_info(request: Request) -> HostInfo:
-    """Dependency to get the application's HostInfo from app state."""
-    return request.state.host_info
+async def get_host_info(request: Request) -> HostInfo:
+    """Dependency to get the application's HostInfo enriched with IP info."""
+    base_info: HostInfo = request.state.host_info
+
+    server_tuple = request.scope.get("server")
+    server_ip = None
+    if server_tuple:
+        server_ip = server_tuple[0]
+
+    server_name = None
+    is_vip = None
+
+    if server_ip and server_ip != "testserver":
+        server_name = await resolver.resolve_ip(server_ip)
+
+        # A simple check: if the resolved DNS name differs in the primary hostname segment, it's likely a VIP.
+        if server_name:
+            is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
+
+    return HostInfo(
+        hostname=base_info.hostname,
+        server_ip=server_ip,
+        server_name=server_name,
+        is_vip=is_vip,
+    )
 
 
 def create_app() -> FastAPI:
@@ -89,7 +113,20 @@ def create_app() -> FastAPI:
             time_iso=now.isoformat(),
         )
 
-    return app
 
+
+
+    # Mount static files for the frontend
+    import os
+    static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
+
+
+    # Mount static files for the frontend
+    import os
+    static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
+
+    return app
 
 app = create_app()
