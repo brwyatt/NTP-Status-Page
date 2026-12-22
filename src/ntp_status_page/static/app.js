@@ -392,6 +392,28 @@ function drawSparkline(canvasId, sourceAddress) {
     const range = max - min === 0 ? 1 : max - min; // avoid div by 0
     
     ctx.clearRect(0, 0, width, height);
+    
+    // Draw a faint horizontal line at 0 if 0 is within the visible range
+    if (min < 0 && max > 0) {
+        const yZero = height - (((0 - min) / range) * (height - 4) + 2);
+        ctx.beginPath();
+        ctx.strokeStyle = '#e5e7eb'; // Tailwind gray-200 for a faint line
+        ctx.lineWidth = 1;
+        ctx.moveTo(0, yZero);
+        ctx.lineTo(width, yZero);
+        ctx.stroke();
+    } else if (max === 0 && min === 0) {
+        // If max == min == 0, the single line will be drawn at the center, 
+        // but we can draw a zero line across the center too just in case.
+        const yZero = height / 2;
+        ctx.beginPath();
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1;
+        ctx.moveTo(0, yZero);
+        ctx.lineTo(width, yZero);
+        ctx.stroke();
+    }
+
     ctx.beginPath();
     ctx.strokeStyle = '#3b82f6'; // blue-500
     ctx.lineWidth = 1.5;
