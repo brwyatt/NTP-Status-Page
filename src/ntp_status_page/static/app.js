@@ -355,6 +355,7 @@ function renderGraphs(history) {
                     },
                     y: {
                         display: true,
+                        beginAtZero: true,
                         title: {
                             display: true,
                             text: 'Milliseconds (ms)'
@@ -391,27 +392,28 @@ function drawSparkline(canvasId, sourceAddress) {
     const height = canvas.height;
     
     // Find min and max for scaling
-    const min = Math.min(...dataPoints);
-    const max = Math.max(...dataPoints);
+    let min = Math.min(...dataPoints);
+    let max = Math.max(...dataPoints);
+    
+    // Ensure 0 is always visible in the sparkline
+    min = Math.min(min, 0);
+    max = Math.max(max, 0);
+    
     const range = max - min === 0 ? 1 : max - min; // avoid div by 0
     
     ctx.clearRect(0, 0, width, height);
     
-    // Draw a faint horizontal line at 0 if 0 is within the visible range
-    if (min < 0 && max > 0) {
-        const yZero = height - (((0 - min) / range) * (height - 4) + 2);
+    // Draw a faint horizontal line at 0
+    if (min <= 0 && max >= 0) {
+        let yZero = height - (((0 - min) / range) * (height - 4) + 2);
+        
+        // If max == min == 0, the single line will be drawn at the center
+        if (max === 0 && min === 0) {
+            yZero = height / 2;
+        }
+
         ctx.beginPath();
         ctx.strokeStyle = '#e5e7eb'; // Tailwind gray-200 for a faint line
-        ctx.lineWidth = 1;
-        ctx.moveTo(0, yZero);
-        ctx.lineTo(width, yZero);
-        ctx.stroke();
-    } else if (max === 0 && min === 0) {
-        // If max == min == 0, the single line will be drawn at the center, 
-        // but we can draw a zero line across the center too just in case.
-        const yZero = height / 2;
-        ctx.beginPath();
-        ctx.strokeStyle = '#e5e7eb';
         ctx.lineWidth = 1;
         ctx.moveTo(0, yZero);
         ctx.lineTo(width, yZero);
