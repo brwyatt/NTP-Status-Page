@@ -9,6 +9,7 @@ def client():
     with TestClient(app) as test_client:
         yield test_client
 
+
 def test_time_endpoint(client):
     response = client.get("/api/v1/time")
     assert response.status_code == 200
@@ -18,6 +19,7 @@ def test_time_endpoint(client):
     assert "time_seconds" in data
     assert "time_iso" in data
 
+
 def test_status_endpoint(client):
     response = client.get("/api/v1/status")
     assert response.status_code == 200
@@ -26,6 +28,7 @@ def test_status_endpoint(client):
     assert "status" in data
     # We might not have a status immediately depending on how fast the backend runs,
     # but the shape is verified by the schema.
+
 
 def test_history_endpoint(client):
     response = client.get("/api/v1/history")

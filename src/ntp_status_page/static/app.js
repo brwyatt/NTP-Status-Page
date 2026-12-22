@@ -53,8 +53,11 @@ function updateHostInfo(host) {
     let html = `<span>Host: ${host.hostname}</span>`;
     
     if (host.server_ip) {
-        let name = host.server_name || host.server_ip;
-        html += `<br><span>Served via: ${name} (${host.server_ip})</span>`;
+        if (host.server_name && host.server_name !== host.server_ip) {
+            html += `<br><span>Served via: ${host.server_name} (${host.server_ip})</span>`;
+        } else {
+            html += `<br><span>Served via: ${host.server_ip}</span>`;
+        }
     }
     
     if (host.is_vip) {

@@ -75,20 +75,25 @@ async def get_host_info(request: Request) -> HostInfo:
             except Exception:
                 pass
 
-    server_name = None
-    is_vip = None
-
-    if server_ip and server_ip != "testserver":
-        server_name = await resolver.resolve_ip(server_ip)
-
-        # A simple check: if the resolved DNS name differs in the primary hostname segment, it's likely a VIP.
-        if server_name:
-            if server_name == "localhost" or server_ip == "127.0.0.1":
-                is_vip = False
-            else:
-                is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
+    server_name = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if server_name:
+        server_name = server_name.split(":")[0]
 
     listening_ips = await get_listening_ips(resolver)
+
+    is_vip = None
+
+    if server_ip and server_ip != "testserver" and server_ip not in ("127.0.0.1", "::1", "localhost"):
+        is_vip = False
+        for assignment in listening_ips:
+            if assignment["ip"] == server_ip and assignment["rdns"]:
+                # Compare the first segment of the listener's RDNS against the host's canonical hostname segment
+                # If they differ, it's a VIP mapping. (e.g. '0' vs 'ntp03')
+                rdns_host = assignment["rdns"].split(".")[0].lower()
+                base_host = base_info.hostname.split(".")[0].lower()
+                if rdns_host != base_host:
+                    is_vip = True
+                break
 
     return HostInfo(
         hostname=base_info.hostname,
