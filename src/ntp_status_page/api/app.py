@@ -95,7 +95,7 @@ async def get_host_info(request: Request) -> HostInfo:
                 # Client accessed via IP. Is this IP one of our known listener VIPs?
                 is_vip = False
                 for assignment in listening_ips:
-                    if assignment.ip == server_ip and assignment.rdns and "vip" in assignment.rdns.lower():
+                    if assignment["ip"] == server_ip and assignment["rdns"] and "vip" in assignment["rdns"].lower():
                         is_vip = True
                         break
             except ValueError:
@@ -104,7 +104,7 @@ async def get_host_info(request: Request) -> HostInfo:
                 if not is_vip:
                     # Fallback check against listeners
                     for assignment in listening_ips:
-                        if assignment.ip == server_ip and assignment.rdns and "vip" in assignment.rdns.lower():
+                        if assignment["ip"] == server_ip and assignment["rdns"] and "vip" in assignment["rdns"].lower():
                             is_vip = True
                             break
 
