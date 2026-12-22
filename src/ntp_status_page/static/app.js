@@ -4,7 +4,30 @@ async function fetchTime() {
         const data = await response.json();
         
         const date = new Date(data.time_iso);
-        document.getElementById('server-time').textContent = date.toLocaleTimeString();
+        
+        const utcTimeString = date.toLocaleTimeString(undefined, { 
+            timeZone: 'UTC', 
+            hourCycle: 'h23', 
+            timeZoneName: 'short',
+            hour: '2-digit', 
+            minute: '2-digit', 
+            second: '2-digit' 
+        });
+        
+        const localTimeString = date.toLocaleTimeString(undefined, { 
+            hourCycle: 'h23', 
+            timeZoneName: 'short',
+            hour: '2-digit', 
+            minute: '2-digit', 
+            second: '2-digit' 
+        });
+
+        document.getElementById('server-time').textContent = utcTimeString;
+        
+        const localEl = document.getElementById('local-time');
+        if (localEl) {
+            localEl.textContent = `Local: ${localTimeString}`;
+        }
         
         updateHostInfo(data.host);
     } catch (e) {

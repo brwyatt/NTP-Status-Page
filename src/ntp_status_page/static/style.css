@@ -187,3 +187,16 @@ th {
 .mode-peer { background-color: #a855f7; } /* purple */
 .mode-local { background-color: #14b8a6; } /* teal */
 .mode-unknown { background-color: #64748b; } /* slate */
+
+.time-container {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.local-time {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+}
