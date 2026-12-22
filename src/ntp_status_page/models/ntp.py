@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -65,7 +65,7 @@ class NTPDaemonStatus(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="When this data was collected")
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC), description="When this data was collected")
     is_running: bool = Field(..., description="Whether the daemon was accessible during collection")
     daemon_name: str = Field(..., description="Name of the backend daemon (e.g., chrony, ntpd)")
 
