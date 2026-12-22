@@ -202,8 +202,132 @@ function renderStatus(status) {
 
 // Initial fetch
 fetchTime();
+fetchHistoryAndDrawGraphs();
 fetchStatus();
 
 // Polling
 setInterval(fetchTime, 1000);  // Update clock every second
-setInterval(fetchStatus, 10000); // Update status every 10 seconds
+setInterval(fetchStatus, 10000);
+setInterval(fetchHistoryAndDrawGraphs, 10000); // Update status every 10 seconds
+async function fetchHistoryAndDrawGraphs() {
+    try {
+        const response = await fetch('/api/v1/history');
+        const data = await response.json();
+        renderGraphs(data.history);
+    } catch (e) {
+        console.error("Failed to fetch history for graphs", e);
+    }
+}
+
+let historyChart = null;
+
+function renderGraphs(history) {
+    if (!history || history.length === 0) {
+        document.getElementById('graphs-content').innerHTML = "No historical data available yet.";
+        return;
+    }
+
+    const canvasEl = document.getElementById('historyChart');
+    if (!canvasEl) return;
+    
+    // Make sure we have a context
+    const ctx = canvasEl.getContext('2d');
+    
+    // Sort history by timestamp just in case
+    history.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    
+    const labels = [];
+    const offsets = [];
+    const rmsOffsets = [];
+    
+    history.forEach(item => {
+        if (!item.tracking) return;
+        
+        const date = new Date(item.timestamp);
+        // e.g., "14:32:01"
+        const timeStr = date.toLocaleTimeString(undefined, {
+            hourCycle: 'h23',
+            hour: '2-digit', 
+            minute: '2-digit', 
+            second: '2-digit'
+        });
+        
+        labels.push(timeStr);
+        // Convert to milliseconds
+        offsets.push(item.tracking.system_time_offset_sec * 1000);
+        rmsOffsets.push(item.tracking.rms_offset_sec * 1000);
+    });
+    
+    if (labels.length === 0) {
+        document.getElementById('graphs-content').innerHTML = "No tracking data available in history.";
+        return;
+    }
+
+    if (historyChart) {
+        historyChart.data.labels = labels;
+        historyChart.data.datasets[0].data = offsets;
+        historyChart.data.datasets[1].data = rmsOffsets;
+        historyChart.update();
+    } else {
+        // Init chart
+        historyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'System Offset (ms)',
+                        data: offsets,
+                        borderColor: 'rgba(59, 130, 246, 1)', // blue-500
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.2,
+                        pointRadius: 1,
+                    },
+                    {
+                        label: 'RMS Offset (ms)',
+                        data: rmsOffsets,
+                        borderColor: 'rgba(234, 88, 12, 1)', // orange-600
+                        backgroundColor: 'rgba(234, 88, 12, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.2,
+                        pointRadius: 1,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    tooltip: {
+                        enabled: true
+                    }
+                },
+                scales: {
+                    x: {
+                        display: true,
+                        title: {
+                            display: true,
+                            text: 'Time'
+                        }
+                    },
+                    y: {
+                        display: true,
+                        title: {
+                            display: true,
+                            text: 'Milliseconds (ms)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+}

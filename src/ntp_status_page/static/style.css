@@ -230,3 +230,9 @@ th {
     font-weight: 600;
     color: #f8fafc;
 }
+
+#graphs-content {
+    height: 300px;
+    width: 100%;
+    position: relative;
+}
