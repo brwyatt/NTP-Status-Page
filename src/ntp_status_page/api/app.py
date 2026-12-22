@@ -1,4 +1,3 @@
-import ipaddress
 import socket
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -84,29 +83,12 @@ async def get_host_info(request: Request) -> HostInfo:
 
     is_vip = None
 
-    if server_name and server_ip and server_ip != "testserver":
-        # Check against listening IPs that have VIP indicators in their names or reverse DNS.
-        # But first, check if it's explicitly not a VIP:
-        if server_name == "localhost" or server_ip == "127.0.0.1":
-            is_vip = False
-        else:
-            try:
-                ipaddress.ip_address(server_name)
-                # Client accessed via IP. Is this IP one of our known listener VIPs?
-                is_vip = False
-                for assignment in listening_ips:
-                    if assignment["ip"] == server_ip and assignment["rdns"] and "vip" in assignment["rdns"].lower():
-                        is_vip = True
-                        break
-            except ValueError:
-                # Accessed via hostname. Does the hostname look like a VIP or match a VIP listener?
-                is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
-                if not is_vip:
-                    # Fallback check against listeners
-                    for assignment in listening_ips:
-                        if assignment["ip"] == server_ip and assignment["rdns"] and "vip" in assignment["rdns"].lower():
-                            is_vip = True
-                            break
+    if server_ip and server_ip != "testserver" and server_ip not in ("127.0.0.1", "::1", "localhost"):
+        is_vip = False
+        for assignment in listening_ips:
+            if assignment["ip"] == server_ip and assignment["rdns"] and "vip" in assignment["rdns"].lower():
+                is_vip = True
+                break
 
     return HostInfo(
         hostname=base_info.hostname,
