@@ -358,6 +358,10 @@ function renderGraphs(history) {
                         title: {
                             display: true,
                             text: 'Milliseconds (ms)'
+                        },
+                        grid: {
+                            color: (ctx) => ctx.tick.value === 0 ? '#9ca3af' : 'rgba(0,0,0,0.1)',
+                            lineWidth: (ctx) => ctx.tick.value === 0 ? 2 : 1
                         }
                     }
                 }
