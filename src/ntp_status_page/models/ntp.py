@@ -22,6 +22,7 @@ class SourceState(enum.StrEnum):
     FALSETICKER = "falseticker"  # x
     VARIABLE = "variable"  # ~
     UNREACHABLE = "unreachable"  # ?
+    INVALID = "invalid"  # ? but reachable
     UNKNOWN = "unknown"
 
 

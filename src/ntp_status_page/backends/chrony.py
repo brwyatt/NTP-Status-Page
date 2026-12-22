@@ -109,13 +109,20 @@ class ChronyBackend(NTPBackend):
                 address = parts[2]
 
                 # In chronyc -c sources: Mode, State, Address, Stratum, Poll, Reach, LastRx, Last sample, Offset bounds
+                raw_state = STATE_MAP.get(state_char, SourceState.UNKNOWN)
+                reachability = int(parts[5])
+
+                # '?' state in chrony can mean unreachable or unselectable (e.g. noselect or invalid)
+                if raw_state == SourceState.UNREACHABLE and reachability > 0:
+                    raw_state = SourceState.INVALID
+
                 sources[address] = NTPSource(
                     address=address,
                     mode=MODE_MAP.get(mode_char, SourceMode.UNKNOWN),
-                    state=STATE_MAP.get(state_char, SourceState.UNKNOWN),
+                    state=raw_state,
                     stratum=int(parts[3]),
                     poll_interval_sec=2 ** int(parts[4]),  # Poll is log2
-                    reachability=int(parts[5]),  # Typically 377
+                    reachability=reachability,  # Typically 377
                     last_rx_sec=float(parts[6]),
                     offset_sec=float(parts[7]),
                     delay_sec=None,  # Not available in sources

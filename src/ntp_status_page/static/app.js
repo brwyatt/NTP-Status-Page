@@ -176,7 +176,17 @@ function renderStatus(status) {
     if (status.sources && status.sources.length > 0) {
         status.sources.forEach((src, idx) => {
             let stateClass = src.state.toLowerCase();
-            let stateTitle = src.state.charAt(0).toUpperCase() + src.state.slice(1);
+            
+            const stateLabels = {
+                'selected': 'Selected (System Peer)',
+                'candidate': 'Candidate',
+                'unselected': 'Unselected / Backup',
+                'falseticker': 'Falseticker',
+                'variable': 'Variable',
+                'unreachable': 'Unreachable',
+                'invalid': 'Invalid / Backup (Unselectable)'
+            };
+            let stateTitle = stateLabels[stateClass] || (src.state.charAt(0).toUpperCase() + src.state.slice(1));
             
             const modeInfo = {
                 server: ['SRV', 'Server: upstream source we sync from'],
