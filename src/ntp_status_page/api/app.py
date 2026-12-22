@@ -80,20 +80,33 @@ async def get_host_info(request: Request) -> HostInfo:
     if server_name:
         server_name = server_name.split(":")[0]
 
+    listening_ips = await get_listening_ips(resolver)
+
     is_vip = None
 
     if server_name and server_ip and server_ip != "testserver":
-        # A simple check: if the host header differs in the primary hostname segment, it's likely a VIP.
+        # Check against listening IPs that have VIP indicators in their names or reverse DNS.
+        # But first, check if it's explicitly not a VIP:
         if server_name == "localhost" or server_ip == "127.0.0.1":
             is_vip = False
         else:
             try:
                 ipaddress.ip_address(server_name)
-                is_vip = False  # The client accessed via IP, not a VIP hostname
+                # Client accessed via IP. Is this IP one of our known listener VIPs?
+                is_vip = False
+                for assignment in listening_ips:
+                    if assignment.ip == server_ip and assignment.rdns and "vip" in assignment.rdns.lower():
+                        is_vip = True
+                        break
             except ValueError:
+                # Accessed via hostname. Does the hostname look like a VIP or match a VIP listener?
                 is_vip = server_name.split(".")[0].lower() != base_info.hostname.split(".")[0].lower()
-
-    listening_ips = await get_listening_ips(resolver)
+                if not is_vip:
+                    # Fallback check against listeners
+                    for assignment in listening_ips:
+                        if assignment.ip == server_ip and assignment.rdns and "vip" in assignment.rdns.lower():
+                            is_vip = True
+                            break
 
     return HostInfo(
         hostname=base_info.hostname,
