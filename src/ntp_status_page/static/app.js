@@ -35,6 +35,9 @@ async function fetchTime() {
     }
 }
 
+// Global history cache so renderStatus can build the mini sparklines
+let globalHistoryCache = [];
+
 async function fetchStatus() {
     try {
         const response = await fetch('/api/v1/status');
@@ -44,6 +47,24 @@ async function fetchStatus() {
         renderStatus(data.status);
     } catch (e) {
         console.error("Failed to fetch status", e);
+    }
+}
+
+async function fetchHistoryAndDrawGraphs() {
+    try {
+        const response = await fetch('/api/v1/history');
+        const data = await response.json();
+        
+        // Cache history for the table to use
+        globalHistoryCache = data.history || [];
+        globalHistoryCache.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        
+        renderGraphs(globalHistoryCache);
+        
+        // If we just got history, we might want to re-render the status to draw the sparklines if status already loaded
+        // But the regular fetchStatus interval will catch up anyway.
+    } catch (e) {
+        console.error("Failed to fetch history for graphs", e);
     }
 }
 
@@ -150,8 +171,10 @@ function renderStatus(status) {
             <tbody>
     `;
     
+    const sparklineCanvases = [];
+    
     if (status.sources && status.sources.length > 0) {
-        status.sources.forEach(src => {
+        status.sources.forEach((src, idx) => {
             let stateClass = src.state.toLowerCase();
             let stateTitle = src.state.charAt(0).toUpperCase() + src.state.slice(1);
             
@@ -174,6 +197,9 @@ function renderStatus(status) {
             }
             reachHtml += `</div><span class="tooltiptext">Reach: ${reachOctalStr}</span></div>`;
             
+            let offsetText = src.offset_sec != null ? (src.offset_sec * 1000).toFixed(3) + ' ms' : 'N/A';
+            let canvasId = `sparkline-${idx}`;
+            
             html += `
                 <tr>
                     <td>
@@ -188,9 +214,20 @@ function renderStatus(status) {
                     <td>${src.poll_interval_sec}s</td>
                     <td>${reachHtml}</td>
                     <td>${src.last_rx_sec}s</td>
-                    <td>${src.offset_sec != null ? (src.offset_sec * 1000).toFixed(3) + ' ms' : 'N/A'}</td>
+                    <td class="offset-cell">
+                        <span class="offset-val">${offsetText}</span>
+                        <div class="sparkline-container">
+                            <canvas id="${canvasId}" width="60" height="20"></canvas>
+                        </div>
+                    </td>
                 </tr>
             `;
+            
+            // Queue drawing the sparkline after the HTML is inserted
+            sparklineCanvases.push({
+                id: canvasId,
+                address: src.address
+            });
         });
     } else {
         html += `<tr><td colspan="8">No sources found</td></tr>`;
@@ -198,7 +235,13 @@ function renderStatus(status) {
     
     html += `</tbody></table>`;
     el.innerHTML = html;
+    
+    // Draw sparklines
+    sparklineCanvases.forEach(spark => {
+        drawSparkline(spark.id, spark.address);
+    });
 }
+
 
 // Initial fetch
 fetchTime();
@@ -330,4 +373,51 @@ function renderGraphs(history) {
             }
         });
     }
+}
+
+function drawSparkline(canvasId, sourceAddress) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    
+    // Extract the offsets for this specific source from the history
+    const dataPoints = [];
+    globalHistoryCache.forEach(hist => {
+        if (!hist.sources) return;
+        const src = hist.sources.find(s => s.address === sourceAddress);
+        if (src && src.offset_sec != null) {
+            dataPoints.push(src.offset_sec * 1000);
+        }
+    });
+    
+    if (dataPoints.length === 0) return;
+    
+    const width = canvas.width;
+    const height = canvas.height;
+    
+    // Find min and max for scaling
+    const min = Math.min(...dataPoints);
+    const max = Math.max(...dataPoints);
+    const range = max - min === 0 ? 1 : max - min; // avoid div by 0
+    
+    ctx.clearRect(0, 0, width, height);
+    ctx.beginPath();
+    ctx.strokeStyle = '#3b82f6'; // blue-500
+    ctx.lineWidth = 1.5;
+    
+    const xStep = width / Math.max(1, (dataPoints.length - 1));
+    
+    dataPoints.forEach((val, i) => {
+        const x = i * xStep;
+        // Invert Y so higher values are higher on the canvas (smaller Y)
+        const y = height - (((val - min) / range) * (height - 4) + 2); // 2px padding top/bottom
+        
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    
+    ctx.stroke();
 }
