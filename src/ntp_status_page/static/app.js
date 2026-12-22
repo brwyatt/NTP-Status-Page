@@ -252,15 +252,6 @@ fetchStatus();
 setInterval(fetchTime, 1000);  // Update clock every second
 setInterval(fetchStatus, 10000);
 setInterval(fetchHistoryAndDrawGraphs, 10000); // Update status every 10 seconds
-async function fetchHistoryAndDrawGraphs() {
-    try {
-        const response = await fetch('/api/v1/history');
-        const data = await response.json();
-        renderGraphs(data.history);
-    } catch (e) {
-        console.error("Failed to fetch history for graphs", e);
-    }
-}
 
 let historyChart = null;
 
@@ -410,10 +401,18 @@ function drawSparkline(canvasId, sourceAddress) {
     dataPoints.forEach((val, i) => {
         const x = i * xStep;
         // Invert Y so higher values are higher on the canvas (smaller Y)
-        const y = height - (((val - min) / range) * (height - 4) + 2); // 2px padding top/bottom
+        let y = height - (((val - min) / range) * (height - 4) + 2); // 2px padding top/bottom
         
+        // If max == min, center it vertically
+        if (max === min) {
+            y = height / 2;
+        }
+
         if (i === 0) {
             ctx.moveTo(x, y);
+            if (dataPoints.length === 1) {
+                ctx.lineTo(width, y); // draw horizontal line if only 1 point
+            }
         } else {
             ctx.lineTo(x, y);
         }
