@@ -61,11 +61,11 @@ async def get_host_info(request: Request) -> HostInfo:
         # Nginx is configured to set the 'Host' header to $http_host (the VIP or hostname the client requested)
         # We could also use X-Forwarded-Host if configured, but let's try 'Host' first.
         proxy_host = request.headers.get("Host")
-        
+
         # Or look for X-Real-IP or X-Server-IP depending on Nginx config
         # Currently Nginx `proxy_set_header X-Real-IP $remote_addr;` passes the *client* IP.
         # But we want the *server* IP receiving the VIP traffic.
-        
+
         # If we have a Host header, we might not need server_ip to be 127.0.0.1
         if proxy_host:
             # Strip port if present
@@ -73,6 +73,7 @@ async def get_host_info(request: Request) -> HostInfo:
             # Try to resolve it to an IP to replace 127.0.0.1
             try:
                 import socket
+
                 resolved_ip = socket.gethostbyname(proxy_host)
                 server_ip = resolved_ip
             except Exception:
