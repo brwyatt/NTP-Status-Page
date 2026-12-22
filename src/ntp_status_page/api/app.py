@@ -86,8 +86,13 @@ async def get_host_info(request: Request) -> HostInfo:
     if server_ip and server_ip != "testserver" and server_ip not in ("127.0.0.1", "::1", "localhost"):
         is_vip = False
         for assignment in listening_ips:
-            if assignment["ip"] == server_ip and assignment["rdns"] and "vip" in assignment["rdns"].lower():
-                is_vip = True
+            if assignment["ip"] == server_ip and assignment["rdns"]:
+                # Compare the first segment of the listener's RDNS against the host's canonical hostname segment
+                # If they differ, it's a VIP mapping. (e.g. '0' vs 'ntp03')
+                rdns_host = assignment["rdns"].split(".")[0].lower()
+                base_host = base_info.hostname.split(".")[0].lower()
+                if rdns_host != base_host:
+                    is_vip = True
                 break
 
     return HostInfo(
