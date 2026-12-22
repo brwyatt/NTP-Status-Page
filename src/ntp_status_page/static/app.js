@@ -4,7 +4,7 @@ async function fetchTime() {
         const data = await response.json();
         
         const date = new Date(data.time_iso);
-        document.getElementById('server-time').textContent = date.toLocaleTimeString() + ' UTC';
+        document.getElementById('server-time').textContent = date.toLocaleTimeString();
         
         updateHostInfo(data.host);
     } catch (e) {
