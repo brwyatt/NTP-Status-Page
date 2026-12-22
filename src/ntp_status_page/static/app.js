@@ -84,12 +84,51 @@ function renderStatus(status) {
         return;
     }
     
+    let trackingHtml = '';
+    if (status.tracking) {
+        trackingHtml = `
+            <div class="sync-health">
+                <div class="health-item">
+                    <span class="health-label">Daemon</span>
+                    <span class="health-value">${status.daemon_name}</span>
+                </div>
+                <div class="health-item">
+                    <span class="health-label">Reference ID</span>
+                    <span class="health-value">${status.tracking.reference_id}</span>
+                </div>
+                <div class="health-item">
+                    <span class="health-label">Stratum</span>
+                    <span class="health-value">${status.tracking.stratum}</span>
+                </div>
+                <div class="health-item">
+                    <span class="health-label">System Offset</span>
+                    <span class="health-value">${(status.tracking.system_time_offset_sec * 1000).toFixed(3)} ms</span>
+                </div>
+                <div class="health-item">
+                    <span class="health-label">RMS Offset</span>
+                    <span class="health-value">${(status.tracking.rms_offset_sec * 1000).toFixed(3)} ms</span>
+                </div>
+                <div class="health-item">
+                    <span class="health-label">Frequency</span>
+                    <span class="health-value">${status.tracking.frequency_ppm.toFixed(2)} ppm</span>
+                </div>
+                <div class="health-item">
+                    <span class="health-label">Leap Status</span>
+                    <span class="health-value">${status.tracking.leap_status}</span>
+                </div>
+            </div>
+        `;
+    } else {
+        trackingHtml = `
+            <div style="margin-bottom: 1.5rem">
+                <strong>Daemon:</strong> ${status.daemon_name}<br>
+                <em>Tracking data unavailable.</em>
+            </div>
+        `;
+    }
+    
     let html = `
-        <div style="margin-bottom: 1.5rem">
-            <strong>Daemon:</strong> ${status.daemon_name}<br>
-            <strong>Stratum:</strong> ${status.tracking?.stratum || 'N/A'}<br>
-            <strong>Current System Offset:</strong> ${status.tracking?.system_time_offset_sec != null ? (status.tracking.system_time_offset_sec * 1000).toFixed(3) + ' ms' : 'N/A'}<br>
-        </div>
+        ${trackingHtml}
         
         <h3>Sources</h3>
         <table>
