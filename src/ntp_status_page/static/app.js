@@ -186,7 +186,7 @@ function renderStatus(status) {
                 'variable': 'Variable',
                 'unreachable': 'Unreachable',
                 'invalid': 'Invalid',
-                'backup': 'Backup / Unselectable (noselect)'
+                'discarded': 'Discarded / Unselectable'
             };
             let stateTitle = stateLabels[stateClass] || (src.state.charAt(0).toUpperCase() + src.state.slice(1));
             

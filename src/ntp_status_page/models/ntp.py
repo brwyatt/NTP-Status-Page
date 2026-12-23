@@ -23,7 +23,7 @@ class SourceState(enum.StrEnum):
     VARIABLE = "variable"  # ~
     UNREACHABLE = "unreachable"  # ?
     INVALID = "invalid"  # ? but reachable
-    BACKUP = "backup"  # ? but reachable (e.g. noselect)
+    DISCARDED = "discarded"  # ? but reachable (e.g. noselect, or high root distance)
     UNKNOWN = "unknown"
 
 
