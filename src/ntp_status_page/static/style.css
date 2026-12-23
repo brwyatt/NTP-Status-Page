@@ -244,7 +244,9 @@ th {
     gap: 8px;
 }
 .offset-val {
-    min-width: 65px; /* keep columns mostly aligned */
+    width: 85px; /* Fixed width to align sparklines */
+    text-align: right; /* Right align perfectly aligns the decimal points since all end in .000 ms */
+    display: inline-block;
 }
 .sparkline-container {
     display: flex;
