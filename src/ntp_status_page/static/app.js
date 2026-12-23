@@ -299,9 +299,14 @@ function renderGraphs(history) {
         return;
     }
 
+    const minTime = offsets[0].x;
+    const maxTime = offsets[offsets.length - 1].x;
+
     if (historyChart) {
         historyChart.data.datasets[0].data = offsets;
         historyChart.data.datasets[1].data = rmsOffsets;
+        historyChart.options.scales.x.min = minTime;
+        historyChart.options.scales.x.max = maxTime;
         historyChart.update();
     } else {
         // Init chart
@@ -342,12 +347,29 @@ function renderGraphs(history) {
                         position: 'top',
                     },
                     tooltip: {
-                        enabled: true
+                        enabled: true,
+                        callbacks: {
+                            title: function(context) {
+                                if (context && context.length > 0) {
+                                    const val = context[0].parsed.x;
+                                    const date = new Date(val);
+                                    return date.toLocaleTimeString(undefined, {
+                                        hourCycle: 'h23',
+                                        hour: '2-digit', 
+                                        minute: '2-digit', 
+                                        second: '2-digit'
+                                    });
+                                }
+                                return '';
+                            }
+                        }
                     }
                 },
                 scales: {
                     x: {
                         type: 'linear',
+                        min: minTime,
+                        max: maxTime,
                         display: true,
                         title: {
                             display: true,
