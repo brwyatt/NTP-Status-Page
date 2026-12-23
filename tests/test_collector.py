@@ -49,11 +49,14 @@ async def test_collector_max_items():
     backend = MockBackend()
     # 1 minute history at 10s interval = 6 items max
     collector = NTPCollector(backend, poll_interval_sec=10, history_minutes=1)
-    assert collector.history.maxlen == 6
+    assert (
+        getattr(collector.storage, "history", None) is not None
+        and getattr(collector.storage.history, "maxlen", None) == 6
+    )
 
     # Fill the buffer artificially
     for i in range(10):
-        collector.history.append(
+        collector.storage.history.append(
             NTPDaemonStatus(
                 timestamp=datetime.now(UTC),
                 is_running=True,

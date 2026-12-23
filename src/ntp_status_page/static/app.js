@@ -281,44 +281,38 @@ function renderGraphs(history) {
     // Sort history by timestamp just in case
     history.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
     
-    const labels = [];
     const offsets = [];
     const rmsOffsets = [];
     
     history.forEach(item => {
         if (!item.tracking) return;
         
-        const date = new Date(item.timestamp);
-        // e.g., "14:32:01"
-        const timeStr = date.toLocaleTimeString(undefined, {
-            hourCycle: 'h23',
-            hour: '2-digit', 
-            minute: '2-digit', 
-            second: '2-digit'
-        });
+        const timestamp = new Date(item.timestamp).getTime();
         
-        labels.push(timeStr);
         // Convert to milliseconds
-        offsets.push(item.tracking.system_time_offset_sec * 1000);
-        rmsOffsets.push(item.tracking.rms_offset_sec * 1000);
+        offsets.push({ x: timestamp, y: item.tracking.system_time_offset_sec * 1000 });
+        rmsOffsets.push({ x: timestamp, y: item.tracking.rms_offset_sec * 1000 });
     });
     
-    if (labels.length === 0) {
+    if (offsets.length === 0) {
         document.getElementById('graphs-content').innerHTML = "No tracking data available in history.";
         return;
     }
 
+    const minTime = offsets[0].x;
+    const maxTime = offsets[offsets.length - 1].x;
+
     if (historyChart) {
-        historyChart.data.labels = labels;
         historyChart.data.datasets[0].data = offsets;
         historyChart.data.datasets[1].data = rmsOffsets;
+        historyChart.options.scales.x.min = minTime;
+        historyChart.options.scales.x.max = maxTime;
         historyChart.update();
     } else {
         // Init chart
         historyChart = new Chart(ctx, {
             type: 'line',
             data: {
-                labels: labels,
                 datasets: [
                     {
                         label: 'System Offset (ms)',
@@ -353,15 +347,44 @@ function renderGraphs(history) {
                         position: 'top',
                     },
                     tooltip: {
-                        enabled: true
+                        enabled: true,
+                        callbacks: {
+                            title: function(context) {
+                                if (context && context.length > 0) {
+                                    const val = context[0].parsed.x;
+                                    const date = new Date(val);
+                                    return date.toLocaleTimeString(undefined, {
+                                        hourCycle: 'h23',
+                                        hour: '2-digit', 
+                                        minute: '2-digit', 
+                                        second: '2-digit'
+                                    });
+                                }
+                                return '';
+                            }
+                        }
                     }
                 },
                 scales: {
                     x: {
+                        type: 'linear',
+                        min: minTime,
+                        max: maxTime,
                         display: true,
                         title: {
                             display: true,
                             text: 'Time'
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                const date = new Date(value);
+                                return date.toLocaleTimeString(undefined, {
+                                    hourCycle: 'h23',
+                                    hour: '2-digit', 
+                                    minute: '2-digit', 
+                                    second: '2-digit'
+                                });
+                            }
                         }
                     },
                     y: {

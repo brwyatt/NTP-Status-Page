@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from ntp_status_page.api.ip_resolver import get_listening_ips, resolver
 from ntp_status_page.backends.chrony import ChronyBackend
 from ntp_status_page.collector.poller import NTPCollector
+from ntp_status_page.collector.storage import MemoryStorage, SqliteStorage
+from ntp_status_page.config import settings
 from ntp_status_page.models.api import (
     CurrentStatusResponse,
     HistoryResponse,
@@ -25,10 +27,23 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
     host_info = HostInfo(hostname=hostname)
 
     # Initialize the backend and collector
-    # In the future, this can be configured via environment variables
-    backend = ChronyBackend()
-    # Defaulting to 10 seconds interval, 60 minutes history for now
-    collector = NTPCollector(backend, poll_interval_sec=10, history_minutes=60)
+    if settings.backend == "chrony":
+        backend = ChronyBackend(use_sudo=settings.chrony_use_sudo, timeout=settings.chrony_timeout)
+    else:
+        raise ValueError(f"Unsupported backend: {settings.backend}")
+
+    max_items = (settings.history_minutes * 60) // max(1, settings.poll_interval_sec)
+    if settings.storage_type == "sqlite":
+        storage_backend = SqliteStorage(db_path=settings.storage_path, max_items=max_items)
+    else:
+        storage_backend = MemoryStorage(max_items=max_items)
+
+    collector = NTPCollector(
+        backend,
+        poll_interval_sec=settings.poll_interval_sec,
+        history_minutes=settings.history_minutes,
+        storage_backend=storage_backend,
+    )
 
     # Start background polling
     await collector.start()
