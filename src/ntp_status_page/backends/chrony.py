@@ -114,7 +114,7 @@ class ChronyBackend(NTPBackend):
 
                 # '?' state in chrony can mean unreachable or unselectable (e.g. noselect or invalid)
                 if raw_state == SourceState.UNREACHABLE and reachability > 0:
-                    raw_state = SourceState.INVALID
+                    raw_state = SourceState.BACKUP
 
                 sources[address] = NTPSource(
                     address=address,
