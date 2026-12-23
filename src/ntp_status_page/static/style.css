@@ -102,11 +102,12 @@ th {
 
 .status-dot.selected { background-color: #22c55e; } /* green */
 .status-dot.candidate { background-color: #3b82f6; } /* blue */
-.status-dot.unselected { background-color: #94a3b8; } /* gray */
+.status-dot.unselected { background-color: #0d9488; } /* teal */
 .status-dot.falseticker { background-color: #ef4444; } /* red */
 .status-dot.variable { background-color: #f59e0b; } /* orange */
 .status-dot.unreachable { background-color: #dc2626; } /* darker red */
 .status-dot.invalid { background-color: #eab308; } /* yellow */
+.status-dot.discarded { background-color: #94a3b8; } /* slate */
 .status-dot.unknown { background-color: #64748b; } /* slate */
 
 /* Tooltip container */

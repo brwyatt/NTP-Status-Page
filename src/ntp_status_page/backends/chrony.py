@@ -112,9 +112,9 @@ class ChronyBackend(NTPBackend):
                 raw_state = STATE_MAP.get(state_char, SourceState.UNKNOWN)
                 reachability = int(parts[5])
 
-                # '?' state in chrony can mean unreachable or unselectable (e.g. noselect or invalid)
+                # '?' state in chrony can mean unreachable or discarded/unselectable
                 if raw_state == SourceState.UNREACHABLE and reachability > 0:
-                    raw_state = SourceState.INVALID
+                    raw_state = SourceState.DISCARDED
 
                 sources[address] = NTPSource(
                     address=address,
