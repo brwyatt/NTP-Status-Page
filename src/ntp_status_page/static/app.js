@@ -88,11 +88,11 @@ function updateHostInfo(host) {
     if (host.listening_ips && host.listening_ips.length > 0) {
         html += `<div class="ip-list">Listening on port 123 (or all assigned):<ul>`;
         host.listening_ips.forEach(ipInfo => {
-            let isVipIp = host.is_vip && (ipInfo.ip === host.server_ip || ipInfo.ip === host.server_name);
-            html += `<li>${ipInfo.ip} ${ipInfo.rdns ? `(${ipInfo.rdns})` : ''} ${isVipIp ? '<span class="vip-badge">VIP</span>' : ''}</li>`;
+            html += `<li>${ipInfo.ip} ${ipInfo.rdns ? `(${ipInfo.rdns})` : ''} ${ipInfo.is_vip ? '<span class="vip-badge">VIP</span>' : ''}</li>`;
         });
         html += `</ul></div>`;
     }
+
     
     el.innerHTML = html;
 }

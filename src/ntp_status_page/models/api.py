@@ -8,6 +8,7 @@ class IPAssignment(BaseModel):
 
     ip: str
     rdns: str | None
+    is_vip: bool = False
 
 
 class HostInfo(BaseModel):
