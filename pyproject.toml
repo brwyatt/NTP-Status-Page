@@ -21,6 +21,7 @@ urls = { Homepage = "https://github.com/brwyatt/NTP-Status-Page", Repository = "
 # The web framework, config loader, etc. are deliberately not chosen yet.
 dependencies = [
     "pydantic>=2.12.0, <3.0.0",
+    "pydantic-settings>=2.0.0, <3.0.0",
     "fastapi>=0.115.0, <1.0.0",
     "uvicorn>=0.34.0, <1.0.0",
     "psutil>=6.0.0, <8.0.0",

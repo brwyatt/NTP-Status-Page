@@ -1,9 +1,9 @@
 import asyncio
 import logging
-from collections import deque
 from datetime import UTC, datetime
 
 from ntp_status_page.backends.abc import NTPBackend
+from ntp_status_page.collector.storage import MemoryStorage, StorageBackend
 from ntp_status_page.models.ntp import NTPDaemonStatus
 
 logger = logging.getLogger(__name__)
@@ -15,16 +15,21 @@ class NTPCollector:
     Serves data to API/Web endpoints without directly invoking the backend on each request.
     """
 
-    def __init__(self, backend: NTPBackend, poll_interval_sec: int = 10, history_minutes: int = 60):
+    def __init__(
+        self,
+        backend: NTPBackend,
+        poll_interval_sec: int = 10,
+        history_minutes: int = 60,
+        storage_backend: StorageBackend | None = None,
+    ):
         self.backend = backend
         self.poll_interval_sec = poll_interval_sec
-        # Calculate max items based on interval and history length
-        # E.g. 60 minutes * 60 seconds / 10 seconds = 360 items
-        # Note: This is an "optimistic" buffer length. Delays in async execution or
-        # polling timeouts mean the oldest item in the deque might be older than
-        # the configured history_minutes limit.
+
         max_items = (history_minutes * 60) // max(1, poll_interval_sec)
-        self.history: deque[NTPDaemonStatus] = deque(maxlen=max_items)
+        if storage_backend is None:
+            self.storage = MemoryStorage(max_items=max_items)
+        else:
+            self.storage = storage_backend
 
         self._task: asyncio.Task | None = None
         self._stop_event = asyncio.Event()
@@ -61,7 +66,8 @@ class NTPCollector:
         while not self._stop_event.is_set():
             try:
                 status = await self.backend.poll_status()
-                self.history.append(status)
+                self.storage.append(status)
+                self.storage.prune()
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -74,7 +80,8 @@ class NTPCollector:
                     tracking=None,
                     sources=[],
                 )
-                self.history.append(error_status)
+                self.storage.append(error_status)
+                self.storage.prune()
 
             # Wait for the next interval, breaking early if stopped
             try:
@@ -85,10 +92,8 @@ class NTPCollector:
 
     def get_current(self) -> NTPDaemonStatus | None:
         """Get the most recent status, or None if no data has been collected yet."""
-        if not self.history:
-            return None
-        return self.history[-1]
+        return self.storage.get_current()
 
     def get_history(self) -> list[NTPDaemonStatus]:
         """Get the full history buffer as a list."""
-        return list(self.history)
+        return self.storage.get_history()
