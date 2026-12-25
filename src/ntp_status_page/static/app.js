@@ -37,15 +37,22 @@ async function fetchTime() {
 
 // Global history cache so renderStatus can build the mini sparklines
 let globalHistoryCache = [];
+let globalLocalStatus = null;
+let globalLocalHost = null;
 let peerVipCache = {}; // ip -> badge html
 
 async function fetchStatus() {
     try {
         const response = await fetch('/api/v1/status');
         const data = await response.json();
+        globalLocalStatus = data.status;
+        globalLocalHost = data.host;
         
         updateHostInfo(data.host);
         renderStatus(data.status);
+        if (currentView === 'cluster') {
+            renderClusterView();
+        }
     } catch (e) {
         console.error("Failed to fetch status", e);
     }
@@ -60,10 +67,13 @@ async function fetchHistoryAndDrawGraphs() {
         globalHistoryCache = data.history || [];
         globalHistoryCache.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         
-        renderGraphs(globalHistoryCache);
+        // Draw source table sparklines first so they don't delay if renderGraphs is slow or errors
+        document.querySelectorAll('canvas[id^="sparkline-"]').forEach(canvas => {
+            const addr = canvas.getAttribute('data-address');
+            if (addr) drawSparkline(canvas.id, addr);
+        });
         
-        // If we just got history, we might want to re-render the status to draw the sparklines if status already loaded
-        // But the regular fetchStatus interval will catch up anyway.
+        renderGraphs(globalHistoryCache);
     } catch (e) {
         console.error("Failed to fetch history for graphs", e);
     }
@@ -258,7 +268,7 @@ function renderStatus(status) {
                     <td class="offset-cell">
                         <span class="offset-val">${offsetText}</span>
                         <div class="sparkline-container">
-                            <canvas id="${canvasId}" width="60" height="20"></canvas>
+                            <canvas id="${canvasId}" data-address="${src.address}" width="60" height="20"></canvas>
                         </div>
                     </td>
                 </tr>
@@ -444,34 +454,23 @@ function renderGraphs(history) {
     }
 }
 
-function drawSparkline(canvasId, sourceAddress) {
+function drawSparklineGraph(canvasId, linesData) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     
-    // Extract the offsets for this specific source from the history
-    const dataPoints = [];
-    globalHistoryCache.forEach(hist => {
-        if (!hist.sources) return;
-        const src = hist.sources.find(s => s.address === sourceAddress);
-        if (src && src.offset_sec != null) {
-            dataPoints.push(src.offset_sec * 1000);
-        }
-    });
-    
-    if (dataPoints.length === 0) return;
+    if (linesData.length === 0 || linesData[0].points.length === 0) return;
     
     const width = canvas.width;
     const height = canvas.height;
     
-    // Find min and max for scaling
-    let min = Math.min(...dataPoints);
-    let max = Math.max(...dataPoints);
+    let allPoints = [];
+    linesData.forEach(line => {
+        allPoints = allPoints.concat(line.points);
+    });
     
-    // Ensure 0 is always visible in the sparkline
-    min = Math.min(min, 0);
-    max = Math.max(max, 0);
-    
+    let min = Math.min(...allPoints, 0);
+    let max = Math.max(...allPoints, 0);
     const range = max - min === 0 ? 1 : max - min; // avoid div by 0
     
     ctx.clearRect(0, 0, width, height);
@@ -479,8 +478,6 @@ function drawSparkline(canvasId, sourceAddress) {
     // Draw a faint horizontal line at 0
     if (min <= 0 && max >= 0) {
         let yZero = height - (((0 - min) / range) * (height - 4) + 2);
-        
-        // If max == min == 0, the single line will be drawn at the center
         if (max === 0 && min === 0) {
             yZero = height / 2;
         }
@@ -493,31 +490,302 @@ function drawSparkline(canvasId, sourceAddress) {
         ctx.stroke();
     }
 
-    ctx.beginPath();
-    ctx.strokeStyle = '#3b82f6'; // blue-500
-    ctx.lineWidth = 1.5;
+    const xStep = width / Math.max(1, (linesData[0].points.length - 1));
     
-    const xStep = width / Math.max(1, (dataPoints.length - 1));
-    
-    dataPoints.forEach((val, i) => {
-        const x = i * xStep;
-        // Invert Y so higher values are higher on the canvas (smaller Y)
-        let y = height - (((val - min) / range) * (height - 4) + 2); // 2px padding top/bottom
+    linesData.forEach(line => {
+        ctx.beginPath();
+        ctx.strokeStyle = line.color;
+        ctx.lineWidth = 1.5;
         
-        // If max == min, center it vertically
-        if (max === min) {
-            y = height / 2;
-        }
-
-        if (i === 0) {
-            ctx.moveTo(x, y);
-            if (dataPoints.length === 1) {
-                ctx.lineTo(width, y); // draw horizontal line if only 1 point
+        line.points.forEach((val, i) => {
+            const x = i * xStep;
+            // Invert Y so higher values are higher on the canvas (smaller Y)
+            let y = height - (((val - min) / range) * (height - 4) + 2);
+            
+            // If max == min, center it vertically
+            if (max === min) {
+                y = height / 2;
             }
-        } else {
-            ctx.lineTo(x, y);
+
+            if (i === 0) {
+                ctx.moveTo(x, y);
+                if (line.points.length === 1) {
+                    ctx.lineTo(width, y); // draw horizontal line if only 1 point
+                }
+            } else {
+                ctx.lineTo(x, y);
+            }
+        });
+        
+        ctx.stroke();
+    });
+}
+
+function drawSparkline(canvasId, sourceAddress) {
+    const dataPoints = [];
+    globalHistoryCache.forEach(hist => {
+        if (!hist.sources) return;
+        const src = hist.sources.find(s => s.address === sourceAddress);
+        if (src && src.offset_sec != null) {
+            dataPoints.push(src.offset_sec * 1000);
         }
     });
     
-    ctx.stroke();
+    if (dataPoints.length > 0) {
+        drawSparklineGraph(canvasId, [
+            { points: dataPoints, color: '#3b82f6' }
+        ]);
+    }
 }
+
+
+
+// View Toggling
+const btnLocalView = document.getElementById('btn-local-view');
+const btnClusterView = document.getElementById('btn-cluster-view');
+const localViewContainer = document.querySelector('main');
+const clusterViewContainer = document.getElementById('cluster-view-container');
+
+let currentView = 'local'; // 'local' or 'cluster'
+
+if (btnLocalView && btnClusterView) {
+    btnLocalView.addEventListener('click', () => {
+        currentView = 'local';
+        btnLocalView.classList.add('active');
+        btnClusterView.classList.remove('active');
+        localViewContainer.style.display = 'block';
+        clusterViewContainer.style.display = 'none';
+    });
+
+    btnClusterView.addEventListener('click', () => {
+        currentView = 'cluster';
+        btnClusterView.classList.add('active');
+        btnLocalView.classList.remove('active');
+        localViewContainer.style.display = 'none';
+        clusterViewContainer.style.display = 'block';
+        renderClusterView();
+    });
+}
+
+let clusterNodes = [];
+let clusterDataCache = {}; // ip -> {status, history}
+
+async function fetchClusterNodes() {
+    try {
+        const response = await fetch('/api/v1/cluster/nodes');
+        if (response.ok) {
+            clusterNodes = await response.json();
+            // Fetch data for all nodes
+            clusterNodes.forEach(node => {
+                fetchClusterNodeData(node.ip);
+            });
+        }
+    } catch (e) {
+        console.error("Failed to fetch cluster nodes", e);
+    }
+}
+
+async function fetchClusterNodeData(ip) {
+    try {
+        const [statusRes, historyRes] = await Promise.all([
+            fetch(`/api/v1/cluster/nodes/${ip}/status`),
+            fetch(`/api/v1/cluster/nodes/${ip}/history`)
+        ]);
+        
+        if (statusRes.ok && historyRes.ok) {
+            const statusData = await statusRes.json();
+            const historyData = await historyRes.json();
+            
+            clusterDataCache[ip] = {
+                status: statusData,
+                history: historyData.history || []
+            };
+            
+            if (currentView === 'cluster') {
+                renderClusterView();
+            }
+        }
+    } catch (e) {
+        console.error(`Failed to fetch data for cluster node ${ip}`, e);
+    }
+}
+
+function renderClusterView() {
+    const gridEl = document.getElementById('cluster-grid');
+    if (!gridEl) return;
+    
+    if (clusterNodes.length === 0) {
+        gridEl.innerHTML = '<div class="card" style="grid-column: 1 / -1;">No cluster nodes configured or discovered yet.</div>';
+        return;
+    }
+    
+    let html = '';
+    
+    clusterNodes.forEach((node, idx) => {
+        const data = clusterDataCache[node.ip];
+        
+        
+        let titleHtml = node.hostname || node.ip;
+        
+        if (!data || !data.status) {
+            let tagsHtml = `<div class="node-tags"></div>`;
+            
+            html += `
+                <div class="cluster-card">
+                    <h3>${titleHtml}</h3>
+                    <div class="node-ip">${node.ip}</div>
+                    ${tagsHtml}
+                    <div style="text-align: center; margin-top: 2rem; color: var(--text-muted);">
+                        Loading data...
+                    </div>
+                </div>
+            `;
+            return;
+        }
+        
+        const hostInfo = data.status.host;
+        const status = data.status.status;
+        
+        let tagsHtml = `<div class="node-tags">`;
+        
+        let isSelf = (globalLocalHost && globalLocalHost.server_ip === node.ip);
+        
+        // Check if this is the self node
+        if (isSelf) {
+            tagsHtml += `<span class="mode-badge mode-ref" style="background: var(--primary-color);">Self</span>`;
+        } else if (globalLocalStatus && globalLocalStatus.sources) {
+            // Source tags relative to local node
+            const src = globalLocalStatus.sources.find(s => s.address === node.ip);
+            if (src) {
+                const modeInfo = {
+                    server: 'SRV',
+                    peer: 'PEER',
+                    local: 'REF',
+                }[src.mode] || 'Unknown';
+                tagsHtml += `<span class="mode-badge mode-${src.mode}">${modeInfo}</span>`;
+                
+                let stateClass = src.state.toLowerCase();
+                const stateLabels = {
+                    'selected': 'Selected',
+                    'candidate': 'Candidate',
+                    'unselected': 'Backup',
+                    'falseticker': 'Falseticker',
+                    'variable': 'Variable',
+                    'unreachable': 'Unreachable',
+                    'invalid': 'Invalid',
+                    'discarded': 'Discarded'
+                };
+                let stateText = stateLabels[stateClass] || src.state;
+                tagsHtml += `<span class="state-tag state-tag-${stateClass}">${stateText}</span>`;
+            }
+        }
+        
+        if (hostInfo && hostInfo.listening_ips) {
+            const vipIps = hostInfo.listening_ips.filter(ip => ip.is_vip);
+            if (vipIps.length > 0) {
+                const tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
+                tagsHtml += `<span class="vip-badge" style="margin-left:0; margin-right:4px;" title="Holds VIP(s): ${tooltips}">VIP</span>`;
+            }
+        }
+        
+        tagsHtml += `</div>`;
+
+        
+        let contentHtml = '';
+        if (!status.is_running) {
+            contentHtml = `
+                <div class="sync-status unsynced" style="margin-top: 2rem;">
+                    Daemon Offline
+                </div>
+            `;
+        } else if (status.tracking) {
+            const offsetMs = (status.tracking.system_time_offset_sec * 1000).toFixed(3);
+            const rmsMs = (status.tracking.rms_offset_sec * 1000).toFixed(3);
+            const isSynced = status.tracking.stratum < 16;
+            
+            contentHtml = `
+                <div class="metric">
+                    <span class="metric-label">Stratum</span>
+                    <span>${status.tracking.stratum}</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Offset</span>
+                    <span>${offsetMs} ms</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">RMS</span>
+                    <span>${rmsMs} ms</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Ref ID</span>
+                    <span>${status.tracking.reference_id}</span>
+                </div>
+                
+                <div class="cluster-sparkline-container" style="margin: 1rem 0; height: 40px;">
+                    <canvas id="cluster-spark-${idx}" width="250" height="40"></canvas>
+                </div>
+                
+                <div class="sync-status ${isSynced ? 'synced' : 'unsynced'}">
+                    ${isSynced ? 'Synchronized' : 'Unsynchronized'}
+                </div>
+            `;
+        } else {
+            contentHtml = `
+                <div class="sync-status unsynced" style="margin-top: 2rem;">
+                    Tracking Unavailable
+                </div>
+            `;
+        }
+        
+        html += `
+            <div class="cluster-card">
+                <h3>${titleHtml}</h3>
+                <div class="node-ip">${node.ip}</div>
+                ${tagsHtml}
+                ${contentHtml}
+            </div>
+        `;
+    });
+    
+    gridEl.innerHTML = html;
+    
+    // Draw sparklines for cluster nodes
+    clusterNodes.forEach((node, idx) => {
+        const data = clusterDataCache[node.ip];
+        if (data && data.status && data.status.status && data.status.status.tracking) {
+            drawClusterSparkline(`cluster-spark-${idx}`, data.history);
+        }
+    });
+}
+
+function drawClusterSparkline(canvasId, history) {
+    if (!history || history.length === 0) return;
+    
+    const dataPoints = [];
+    const rmsPoints = [];
+    history.forEach(hist => {
+        if (hist.tracking && hist.tracking.system_time_offset_sec != null) {
+            dataPoints.push(hist.tracking.system_time_offset_sec * 1000);
+            rmsPoints.push((hist.tracking.rms_offset_sec || 0) * 1000);
+        }
+    });
+    
+    if (dataPoints.length > 0) {
+        drawSparklineGraph(canvasId, [
+            { points: rmsPoints, color: 'rgba(234, 88, 12, 0.8)' },
+            { points: dataPoints, color: '#3b82f6' }
+        ]);
+    }
+}
+
+// Add to setInterval loop
+setInterval(() => {
+    if (currentView === 'cluster') {
+        clusterNodes.forEach(node => {
+            fetchClusterNodeData(node.ip);
+        });
+    }
+}, 10000);
+
+// Initial cluster fetch
+fetchClusterNodes();

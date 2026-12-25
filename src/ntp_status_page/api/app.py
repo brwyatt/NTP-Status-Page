@@ -18,6 +18,7 @@ from ntp_status_page.models.api import (
     HostInfo,
     TimeResponse,
 )
+from ntp_status_page.models.ntp import SourceMode
 
 
 @asynccontextmanager
@@ -114,6 +115,14 @@ async def get_host_info(request: Request) -> HostInfo:
                 is_vip = assignment.get("is_vip", False)
                 break
 
+    # If accessed via VIP, the local tile should still use the host's actual IP
+    if listening_ips:
+        non_vips = [addr for addr in listening_ips if not addr.get("is_vip")]
+        if non_vips:
+            server_ip = non_vips[0]["ip"]
+        else:
+            server_ip = listening_ips[0]["ip"]
+
     return HostInfo(
         hostname=base_info.hostname,
         server_ip=server_ip,
@@ -123,7 +132,7 @@ async def get_host_info(request: Request) -> HostInfo:
     )
 
 
-def verify_cluster_node_access(ip: str, collector: NTPCollector) -> None:
+def verify_cluster_node_access(ip: str, collector: NTPCollector, host_info: HostInfo = None) -> None:
     """Verify that an IP is either an explicitly configured cluster node or a current chrony source.
     Raises an HTTPException if access is denied."""
     status = collector.get_current()
@@ -132,6 +141,11 @@ def verify_cluster_node_access(ip: str, collector: NTPCollector) -> None:
 
     # SSRF protection: allow queries to configured cluster nodes OR current sources
     is_known = ip in settings.cluster_nodes or any(s.address == ip for s in status.sources)
+
+    # Allow explicitly accessing the self node
+    if host_info and ip == host_info.server_ip:
+        is_known = True
+
     if not is_known:
         raise HTTPException(status_code=403, detail="IP not recognized as a cluster node or source")
 
@@ -152,7 +166,6 @@ def create_app() -> FastAPI:
         """Lightweight endpoint returning just the host and listener info."""
         return host_info
 
-
     async def fetch_from_node(ip: str, path: str):
         hostname = await resolver.resolve_ip(ip)
         urls_to_try = []
@@ -161,7 +174,6 @@ def create_app() -> FastAPI:
 
         urls_to_try.append((f"http://{ip}{path}", False))
         urls_to_try.append((f"http://{ip}:8000{path}", False))
-
 
         last_err = None
         for url, verify in urls_to_try:
@@ -180,10 +192,70 @@ def create_app() -> FastAPI:
     async def get_cluster_node_listeners(
         ip: str,
         collector: NTPCollector = Depends(get_collector),
+        host_info: HostInfo = Depends(get_host_info),
     ) -> HostInfo:
         """Proxy to fetch listener info from a recognized cluster node or chrony source."""
-        verify_cluster_node_access(ip, collector)
+        verify_cluster_node_access(ip, collector, host_info)
         return await fetch_from_node(ip, "/api/v1/listeners")
+
+    @app.get("/api/v1/cluster/nodes")
+    async def list_cluster_nodes(
+        request: Request, collector: NTPCollector = Depends(get_collector), host_info: HostInfo = Depends(get_host_info)
+    ) -> list[dict]:
+        """List all known cluster nodes (configured + discovered sources)."""
+        status = collector.get_current()
+        nodes = set(settings.cluster_nodes)
+
+        # Add local node explicitly
+        try:
+            if host_info.server_ip:
+                nodes.add(host_info.server_ip)
+            else:
+                local_host = socket.gethostname()
+                local_ip = socket.gethostbyname(local_host)
+                if local_ip != "127.0.0.1":
+                    nodes.add(local_ip)
+        except Exception:
+            pass
+
+        if status:
+            for s in status.sources:
+                if s.mode == SourceMode.PEER:
+                    nodes.add(s.address)
+
+        # Resolve names for them
+        result = []
+        for ip in nodes:
+            # Note: We can't await resolver here synchronously unless we do it correctly.
+            # Wait, `resolver.resolve_ip` is async.
+            hostname = await resolver.resolve_ip(ip)
+            result.append({"ip": ip, "hostname": hostname if hostname != ip else None})
+
+        return result
+
+    @app.get("/api/v1/cluster/nodes/{ip}/status")
+    async def get_cluster_node_status(
+        ip: str,
+        collector: NTPCollector = Depends(get_collector),
+        host_info: HostInfo = Depends(get_host_info),
+    ):
+        """Proxy to fetch status from a recognized cluster node or chrony source."""
+        verify_cluster_node_access(ip, collector, host_info)
+        if ip == host_info.server_ip:
+            return {"host": host_info.model_dump(), "status": collector.get_current()}
+        return await fetch_from_node(ip, "/api/v1/status")
+
+    @app.get("/api/v1/cluster/nodes/{ip}/history")
+    async def get_cluster_node_history(
+        ip: str,
+        collector: NTPCollector = Depends(get_collector),
+        host_info: HostInfo = Depends(get_host_info),
+    ):
+        """Proxy to fetch history from a recognized cluster node or chrony source."""
+        verify_cluster_node_access(ip, collector, host_info)
+        if ip == host_info.server_ip:
+            return {"host": host_info.model_dump(), "history": collector.get_history()}
+        return await fetch_from_node(ip, "/api/v1/history")
 
     @app.get("/api/v1/status", response_model=CurrentStatusResponse)
     async def get_current_status(

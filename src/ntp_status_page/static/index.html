@@ -23,6 +23,11 @@
             </div>
         </header>
 
+        <div class="tabs-container">
+            <button id="btn-local-view" class="tab active">Local Node</button>
+            <button id="btn-cluster-view" class="tab">Cluster View</button>
+        </div>
+
         <main>
             <section id="status-card" class="card">
                 <h2>Daemon Status</h2>
@@ -38,6 +43,12 @@
                 </div>
             </section>
         </main>
+        
+        <div id="cluster-view-container" style="display: none;">
+            <div id="cluster-grid" class="cluster-grid">
+                <!-- Cluster cards will be rendered here -->
+            </div>
+        </div>
     </div>
     
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
