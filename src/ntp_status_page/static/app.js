@@ -237,7 +237,7 @@ function renderStatus(status) {
             let canvasId = `sparkline-${idx}`;
             
             html += `
-                <tr data-source-ip="${src.ip}">
+                <tr data-source-ip="${src.address}">
                     <td>
                         <div class="tooltip">
                             <span class="status-dot ${stateClass}"></span>
@@ -280,8 +280,8 @@ function renderStatus(status) {
     // Async fetch listener data for private IP sources to populate VIP badges
     if (status.sources && status.sources.length > 0) {
         status.sources.forEach(src => {
-            if (isPrivateIP(src.ip)) {
-                fetchSourceListeners(src.ip);
+            if (isPrivateIP(src.address)) {
+                fetchSourceListeners(src.address);
             }
         });
     }
