@@ -2,6 +2,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 
+from ntp_status_page.api.ip_resolver import resolver
 from ntp_status_page.backends.abc import NTPBackend
 from ntp_status_page.collector.storage import MemoryStorage, StorageBackend
 from ntp_status_page.models.ntp import NTPDaemonStatus
@@ -66,6 +67,14 @@ class NTPCollector:
         while not self._stop_event.is_set():
             try:
                 status = await self.backend.poll_status()
+
+                if status and status.sources:
+                    new_sources = []
+                    for source in status.sources:
+                        hostname = await resolver.resolve_ip(source.address)
+                        new_sources.append(source.model_copy(update={"hostname": hostname if hostname != source.address else None}))
+                    status = status.model_copy(update={"sources": new_sources})
+
                 self.storage.append(status)
                 self.storage.prune()
             except asyncio.CancelledError:

@@ -92,6 +92,7 @@ class SqliteStorage(StorageBackend):
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     status_id INTEGER NOT NULL,
                     address TEXT NOT NULL,
+                    hostname TEXT,
                     mode TEXT NOT NULL,
                     state TEXT NOT NULL,
                     stratum INTEGER NOT NULL,
@@ -105,6 +106,10 @@ class SqliteStorage(StorageBackend):
                 )
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_ntp_source_status_id ON ntp_source(status_id)")
+            try:
+                conn.execute("ALTER TABLE ntp_source ADD COLUMN hostname TEXT")
+            except sqlite3.OperationalError:
+                pass
 
     def append(self, status: NTPDaemonStatus) -> None:
         with self._get_connection() as conn:
@@ -142,6 +147,7 @@ class SqliteStorage(StorageBackend):
                     (
                         status_id,
                         s.address,
+                        s.hostname,
                         s.mode.value,
                         s.state.value,
                         s.stratum,
@@ -158,9 +164,9 @@ class SqliteStorage(StorageBackend):
                 conn.executemany(
                     """
                     INSERT INTO ntp_source (
-                        status_id, address, mode, state, stratum, poll_interval_sec,
+                        status_id, address, hostname, mode, state, stratum, poll_interval_sec,
                         reachability, last_rx_sec, offset_sec, delay_sec, dispersion_sec
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                     sources_data,
                 )
@@ -190,6 +196,7 @@ class SqliteStorage(StorageBackend):
             sources.append(
                 NTPSource(
                     address=s_row["address"],
+                    hostname=s_row["hostname"] if "hostname" in s_row.keys() else None,
                     mode=SourceMode(s_row["mode"]),
                     state=SourceState(s_row["state"]),
                     stratum=s_row["stratum"],

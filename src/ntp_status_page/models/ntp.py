@@ -33,6 +33,7 @@ class NTPSource(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     address: str = Field(..., description="IP address or hostname of the source")
+    hostname: str | None = Field(None, description="Resolved hostname (reverse DNS) of the address")
     mode: SourceMode = Field(..., description="Whether this is a server, peer, or local clock")
     state: SourceState = Field(..., description="Current selection state")
     stratum: int = Field(..., ge=0, le=16, description="Stratum level of the source (0-16)")

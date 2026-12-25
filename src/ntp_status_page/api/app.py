@@ -3,7 +3,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from fastapi import Depends, FastAPI, Request
+import httpx2
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
 from ntp_status_page.api.ip_resolver import get_listening_ips, resolver
@@ -122,6 +123,19 @@ async def get_host_info(request: Request) -> HostInfo:
     )
 
 
+def verify_cluster_node_access(ip: str, collector: NTPCollector) -> None:
+    """Verify that an IP is either an explicitly configured cluster node or a current chrony source.
+    Raises an HTTPException if access is denied."""
+    status = collector.get_current()
+    if not status:
+        raise HTTPException(status_code=503, detail="NTP status not available")
+
+    # SSRF protection: allow queries to configured cluster nodes OR current sources
+    is_known = ip in settings.cluster_nodes or any(s.address == ip for s in status.sources)
+    if not is_known:
+        raise HTTPException(status_code=403, detail="IP not recognized as a cluster node or source")
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
@@ -130,6 +144,46 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    @app.get("/api/v1/listeners", response_model=HostInfo)
+    async def get_listeners(
+        host_info: HostInfo = Depends(get_host_info),
+    ) -> HostInfo:
+        """Lightweight endpoint returning just the host and listener info."""
+        return host_info
+
+
+    async def fetch_from_node(ip: str, path: str):
+        hostname = await resolver.resolve_ip(ip)
+        urls_to_try = []
+        if hostname != ip:
+            urls_to_try.append((f"https://{hostname}{path}", True))
+
+        urls_to_try.append((f"http://{ip}{path}", False))
+        urls_to_try.append((f"http://{ip}:8000{path}", False))
+
+
+        last_err = None
+        for url, verify in urls_to_try:
+            try:
+                async with httpx2.AsyncClient(timeout=2.0, verify=verify) as client:
+                    resp = await client.get(url)
+                    resp.raise_for_status()
+                    return resp.json()
+            except httpx2.HTTPError as err:
+                last_err = err
+                continue
+
+        raise HTTPException(status_code=502, detail="Failed to fetch from source") from last_err
+
+    @app.get("/api/v1/cluster/nodes/{ip}/listeners", response_model=HostInfo)
+    async def get_cluster_node_listeners(
+        ip: str,
+        collector: NTPCollector = Depends(get_collector),
+    ) -> HostInfo:
+        """Proxy to fetch listener info from a recognized cluster node or chrony source."""
+        verify_cluster_node_access(ip, collector)
+        return await fetch_from_node(ip, "/api/v1/listeners")
 
     @app.get("/api/v1/status", response_model=CurrentStatusResponse)
     async def get_current_status(

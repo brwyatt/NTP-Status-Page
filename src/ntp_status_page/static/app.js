@@ -37,6 +37,7 @@ async function fetchTime() {
 
 // Global history cache so renderStatus can build the mini sparklines
 let globalHistoryCache = [];
+let peerVipCache = {}; // ip -> badge html
 
 async function fetchStatus() {
     try {
@@ -95,6 +96,34 @@ function updateHostInfo(host) {
 
     
     el.innerHTML = html;
+}
+
+function isPrivateIP(ip) {
+    if (!ip) return false;
+    return /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(ip);
+}
+
+async function fetchSourceListeners(ip) {
+    try {
+        let res = await fetch(`/api/v1/cluster/nodes/${ip}/listeners`);
+        if (!res.ok) return;
+        let hostInfo = await res.json();
+        
+        let vipIps = (hostInfo.listening_ips || []).filter(item => item.is_vip);
+        let badgeHtml = '';
+        if (vipIps.length > 0) {
+            let tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
+            badgeHtml = `<span class="vip-badge" title="Holds VIP(s): ${tooltips}">VIP</span>`;
+        }
+        
+        peerVipCache[ip] = badgeHtml;
+        let container = document.querySelector(`tr[data-source-ip="${ip}"] .vip-container`);
+        if (container && container.innerHTML !== badgeHtml) {
+            container.innerHTML = badgeHtml;
+        }
+    } catch (e) {
+        // Silently ignore fetch errors for peers
+    }
 }
 
 function renderStatus(status) {
@@ -213,7 +242,7 @@ function renderStatus(status) {
             let canvasId = `sparkline-${idx}`;
             
             html += `
-                <tr>
+                <tr data-source-ip="${src.address}">
                     <td>
                         <div class="tooltip">
                             <span class="status-dot ${stateClass}"></span>
@@ -221,7 +250,7 @@ function renderStatus(status) {
                         </div>
                     </td>
                     <td>${modeHtml}</td>
-                    <td>${src.address}</td>
+                    <td>${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address} <span class="vip-container">${peerVipCache[src.address] || ''}</span></td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
                     <td>${reachHtml}</td>
@@ -252,6 +281,15 @@ function renderStatus(status) {
     sparklineCanvases.forEach(spark => {
         drawSparkline(spark.id, spark.address);
     });
+
+    // Async fetch listener data for private IP sources to populate VIP badges
+    if (status.sources && status.sources.length > 0) {
+        status.sources.forEach(src => {
+            if (isPrivateIP(src.address)) {
+                fetchSourceListeners(src.address);
+            }
+        });
+    }
 }
 
 
