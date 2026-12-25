@@ -18,6 +18,7 @@ from ntp_status_page.models.api import (
     HostInfo,
     TimeResponse,
 )
+from ntp_status_page.models.ntp import SourceMode
 
 
 @asynccontextmanager
@@ -184,14 +185,27 @@ def create_app() -> FastAPI:
         return await fetch_from_node(ip, "/api/v1/listeners")
 
     @app.get("/api/v1/cluster/nodes")
-    async def list_cluster_nodes(collector: NTPCollector = Depends(get_collector)) -> list[dict]:
+    async def list_cluster_nodes(request: Request, collector: NTPCollector = Depends(get_collector)) -> list[dict]:
         """List all known cluster nodes (configured + discovered sources)."""
         status = collector.get_current()
         nodes = set(settings.cluster_nodes)
 
+        # Add local node explicitly
+        try:
+            base_info = request.state.host_info
+            if base_info.server_ip:
+                nodes.add(base_info.server_ip)
+            else:
+                local_host = socket.gethostname()
+                local_ip = socket.gethostbyname(local_host)
+                nodes.add(local_ip)
+        except Exception:
+            pass
+
         if status:
             for s in status.sources:
-                nodes.add(s.address)
+                if s.mode == SourceMode.PEER:
+                    nodes.add(s.address)
 
         # Resolve names for them
         result = []
