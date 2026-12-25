@@ -67,12 +67,13 @@ async function fetchHistoryAndDrawGraphs() {
         globalHistoryCache = data.history || [];
         globalHistoryCache.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         
-        renderGraphs(globalHistoryCache);
-        
+        // Draw source table sparklines first so they don't delay if renderGraphs is slow or errors
         document.querySelectorAll('canvas[id^="sparkline-"]').forEach(canvas => {
             const addr = canvas.getAttribute('data-address');
             if (addr) drawSparkline(canvas.id, addr);
         });
+        
+        renderGraphs(globalHistoryCache);
     } catch (e) {
         console.error("Failed to fetch history for graphs", e);
     }
@@ -641,13 +642,13 @@ function renderClusterView() {
         
         let tagsHtml = `<div class="node-tags">`;
         
-        // Check if this is the self node
-        if (globalLocalHost && globalLocalHost.server_ip === node.ip) {
-            tagsHtml += `<span class="mode-badge mode-ref" style="background: var(--primary-color);">Self</span>`;
-        }
+        let isSelf = (globalLocalHost && globalLocalHost.server_ip === node.ip);
         
-        // Source tags relative to local node
-        if (globalLocalStatus && globalLocalStatus.sources) {
+        // Check if this is the self node
+        if (isSelf) {
+            tagsHtml += `<span class="mode-badge mode-ref" style="background: var(--primary-color);">Self</span>`;
+        } else if (globalLocalStatus && globalLocalStatus.sources) {
+            // Source tags relative to local node
             const src = globalLocalStatus.sources.find(s => s.address === node.ip);
             if (src) {
                 const modeInfo = {
