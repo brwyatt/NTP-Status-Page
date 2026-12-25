@@ -241,6 +241,8 @@ def create_app() -> FastAPI:
     ):
         """Proxy to fetch status from a recognized cluster node or chrony source."""
         verify_cluster_node_access(ip, collector, host_info)
+        if ip == host_info.server_ip:
+            return {"host": host_info.model_dump(), "status": collector.get_current()}
         return await fetch_from_node(ip, "/api/v1/status")
 
     @app.get("/api/v1/cluster/nodes/{ip}/history")
@@ -251,6 +253,8 @@ def create_app() -> FastAPI:
     ):
         """Proxy to fetch history from a recognized cluster node or chrony source."""
         verify_cluster_node_access(ip, collector, host_info)
+        if ip == host_info.server_ip:
+            return {"host": host_info.model_dump(), "history": collector.get_history()}
         return await fetch_from_node(ip, "/api/v1/history")
 
     @app.get("/api/v1/status", response_model=CurrentStatusResponse)
