@@ -9,10 +9,6 @@
 <body>
     <div class="container">
         <header>
-            <div class="view-toggle">
-                <button id="btn-local-view" class="active">Local Node</button>
-                <button id="btn-cluster-view">Cluster View</button>
-            </div>
             <h1>NTP Status Page</h1>
             <div id="host-info" class="host-info">
                 Loading host info...
@@ -26,6 +22,11 @@
                 </div>
             </div>
         </header>
+
+        <div class="tabs-container">
+            <button id="btn-local-view" class="tab active">Local Node</button>
+            <button id="btn-cluster-view" class="tab">Cluster View</button>
+        </div>
 
         <main>
             <section id="status-card" class="card">

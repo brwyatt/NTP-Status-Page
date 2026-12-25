@@ -610,15 +610,17 @@ function renderClusterView() {
         const isSelf = data && data.status && data.status.host && data.status.host.server_ip === node.ip;
         
         let titleHtml = node.hostname || node.ip;
-        if (isSelf) {
-            titleHtml += ' (Local)';
-        }
         
         if (!data || !data.status) {
+            let tagsHtml = `<div class="node-tags">`;
+            if (isSelf) tagsHtml += `<span class="node-tag type-local">Self</span>`;
+            tagsHtml += `</div>`;
+            
             html += `
                 <div class="cluster-card">
                     <h3>${titleHtml}</h3>
                     <div class="node-ip">${node.ip}</div>
+                    ${tagsHtml}
                     <div style="text-align: center; margin-top: 2rem; color: var(--text-muted);">
                         Loading data...
                     </div>
@@ -630,14 +632,33 @@ function renderClusterView() {
         const hostInfo = data.status.host;
         const status = data.status.status;
         
-        let vipBadge = '';
+        let tagsHtml = `<div class="node-tags">`;
+        if (isSelf) {
+            tagsHtml += `<span class="node-tag type-local">Self</span>`;
+        }
+        
         if (hostInfo && hostInfo.listening_ips) {
             const vipIps = hostInfo.listening_ips.filter(ip => ip.is_vip);
             if (vipIps.length > 0) {
                 const tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
-                vipBadge = `<span class="vip-badge" title="Holds VIP(s): ${tooltips}">VIP</span>`;
+                tagsHtml += `<span class="node-tag vip" title="Holds VIP(s): ${tooltips}">VIP</span>`;
             }
         }
+        
+        // Status tags based on actual daemon state
+        if (status && status.daemon_running === false) {
+            tagsHtml += `<span class="node-tag status-unsynced">Daemon Offline</span>`;
+        } else if (status && status.tracking) {
+            const isSynced = status.tracking.stratum < 16;
+            if (isSynced) {
+                tagsHtml += `<span class="node-tag status-synced">Synchronized</span>`;
+            } else {
+                tagsHtml += `<span class="node-tag status-unsynced">Unsynchronized</span>`;
+            }
+        }
+        
+        tagsHtml += `</div>`;
+
         
         let contentHtml = '';
         if (!status.is_running) {
@@ -687,8 +708,9 @@ function renderClusterView() {
         
         html += `
             <div class="cluster-card">
-                <h3>${titleHtml} ${vipBadge}</h3>
+                <h3>${titleHtml}</h3>
                 <div class="node-ip">${node.ip}</div>
+                ${tagsHtml}
                 ${contentHtml}
             </div>
         `;
@@ -712,11 +734,13 @@ function drawClusterSparkline(canvasId, history) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     
-    // Extract system offsets from history
+    // Extract system offsets and RMS from history
     const dataPoints = [];
+    const rmsPoints = [];
     history.forEach(hist => {
         if (hist.tracking && hist.tracking.system_time_offset_sec != null) {
             dataPoints.push(hist.tracking.system_time_offset_sec * 1000);
+            rmsPoints.push((hist.tracking.rms_offset_sec || 0) * 1000);
         }
     });
     
@@ -725,8 +749,8 @@ function drawClusterSparkline(canvasId, history) {
     const width = canvas.width;
     const height = canvas.height;
     
-    let min = Math.min(...dataPoints);
-    let max = Math.max(...dataPoints);
+    let min = Math.min(...dataPoints, ...rmsPoints);
+    let max = Math.max(...dataPoints, ...rmsPoints);
     
     min = Math.min(min, 0);
     max = Math.max(max, 0);
@@ -750,29 +774,44 @@ function drawClusterSparkline(canvasId, history) {
         ctx.stroke();
     }
 
+    const xStep = width / Math.max(1, (dataPoints.length - 1));
+
+    // Draw RMS line
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(234, 88, 12, 0.8)'; // orange-600
+    ctx.lineWidth = 1.5;
+    rmsPoints.forEach((val, i) => {
+        const x = i * xStep;
+        let y = height - (((val - min) / range) * (height - 4) + 2);
+        if (max === min) {
+            y = height / 2;
+        }
+        if (i === 0) {
+            ctx.moveTo(x, y);
+            if (rmsPoints.length === 1) ctx.lineTo(width, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    ctx.stroke();
+
+    // Draw System Offset line
     ctx.beginPath();
     ctx.strokeStyle = '#3b82f6';
     ctx.lineWidth = 1.5;
-    
-    const xStep = width / Math.max(1, (dataPoints.length - 1));
-    
     dataPoints.forEach((val, i) => {
         const x = i * xStep;
         let y = height - (((val - min) / range) * (height - 4) + 2);
         if (max === min) {
             y = height / 2;
         }
-
         if (i === 0) {
             ctx.moveTo(x, y);
-            if (dataPoints.length === 1) {
-                ctx.lineTo(width, y);
-            }
+            if (dataPoints.length === 1) ctx.lineTo(width, y);
         } else {
             ctx.lineTo(x, y);
         }
     });
-    
     ctx.stroke();
 }
 

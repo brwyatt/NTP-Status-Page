@@ -185,20 +185,28 @@ def create_app() -> FastAPI:
         return await fetch_from_node(ip, "/api/v1/listeners")
 
     @app.get("/api/v1/cluster/nodes")
-    async def list_cluster_nodes(request: Request, collector: NTPCollector = Depends(get_collector)) -> list[dict]:
+    async def list_cluster_nodes(
+        request: Request, collector: NTPCollector = Depends(get_collector), host_info: HostInfo = Depends(get_host_info)
+    ) -> list[dict]:
         """List all known cluster nodes (configured + discovered sources)."""
         status = collector.get_current()
         nodes = set(settings.cluster_nodes)
 
         # Add local node explicitly
         try:
-            base_info = request.state.host_info
-            if base_info.server_ip:
+            base_info = host_info
+            if base_info.server_ip and base_info.server_ip != "127.0.0.1":
                 nodes.add(base_info.server_ip)
             else:
-                local_host = socket.gethostname()
-                local_ip = socket.gethostbyname(local_host)
-                nodes.add(local_ip)
+                # Get the first non-loopback listening IP as the local node IP
+                listening = await get_listening_ips(resolver)
+                if listening:
+                    nodes.add(listening[0]["ip"])
+                else:
+                    local_host = socket.gethostname()
+                    local_ip = socket.gethostbyname(local_host)
+                    if local_ip != "127.0.0.1":
+                        nodes.add(local_ip)
         except Exception:
             pass
 
