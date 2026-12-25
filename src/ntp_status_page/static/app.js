@@ -521,3 +521,269 @@ function drawSparkline(canvasId, sourceAddress) {
     
     ctx.stroke();
 }
+
+
+
+// View Toggling
+const btnLocalView = document.getElementById('btn-local-view');
+const btnClusterView = document.getElementById('btn-cluster-view');
+const localViewContainer = document.querySelector('main');
+const clusterViewContainer = document.getElementById('cluster-view-container');
+
+let currentView = 'local'; // 'local' or 'cluster'
+
+if (btnLocalView && btnClusterView) {
+    btnLocalView.addEventListener('click', () => {
+        currentView = 'local';
+        btnLocalView.classList.add('active');
+        btnClusterView.classList.remove('active');
+        localViewContainer.style.display = 'block';
+        clusterViewContainer.style.display = 'none';
+    });
+
+    btnClusterView.addEventListener('click', () => {
+        currentView = 'cluster';
+        btnClusterView.classList.add('active');
+        btnLocalView.classList.remove('active');
+        localViewContainer.style.display = 'none';
+        clusterViewContainer.style.display = 'block';
+        renderClusterView();
+    });
+}
+
+let clusterNodes = [];
+let clusterDataCache = {}; // ip -> {status, history}
+
+async function fetchClusterNodes() {
+    try {
+        const response = await fetch('/api/v1/cluster/nodes');
+        if (response.ok) {
+            clusterNodes = await response.json();
+            // Fetch data for all nodes
+            clusterNodes.forEach(node => {
+                fetchClusterNodeData(node.ip);
+            });
+        }
+    } catch (e) {
+        console.error("Failed to fetch cluster nodes", e);
+    }
+}
+
+async function fetchClusterNodeData(ip) {
+    try {
+        const [statusRes, historyRes] = await Promise.all([
+            fetch(`/api/v1/cluster/nodes/${ip}/status`),
+            fetch(`/api/v1/cluster/nodes/${ip}/history`)
+        ]);
+        
+        if (statusRes.ok && historyRes.ok) {
+            const statusData = await statusRes.json();
+            const historyData = await historyRes.json();
+            
+            clusterDataCache[ip] = {
+                status: statusData,
+                history: historyData.history || []
+            };
+            
+            if (currentView === 'cluster') {
+                renderClusterView();
+            }
+        }
+    } catch (e) {
+        console.error(`Failed to fetch data for cluster node ${ip}`, e);
+    }
+}
+
+function renderClusterView() {
+    const gridEl = document.getElementById('cluster-grid');
+    if (!gridEl) return;
+    
+    if (clusterNodes.length === 0) {
+        gridEl.innerHTML = '<div class="card" style="grid-column: 1 / -1;">No cluster nodes configured or discovered yet.</div>';
+        return;
+    }
+    
+    let html = '';
+    
+    clusterNodes.forEach((node, idx) => {
+        const data = clusterDataCache[node.ip];
+        const isSelf = data && data.status && data.status.host && data.status.host.server_ip === node.ip;
+        
+        let titleHtml = node.hostname || node.ip;
+        if (isSelf) {
+            titleHtml += ' (Local)';
+        }
+        
+        if (!data || !data.status) {
+            html += `
+                <div class="cluster-card">
+                    <h3>${titleHtml}</h3>
+                    <div class="node-ip">${node.ip}</div>
+                    <div style="text-align: center; margin-top: 2rem; color: var(--text-muted);">
+                        Loading data...
+                    </div>
+                </div>
+            `;
+            return;
+        }
+        
+        const hostInfo = data.status.host;
+        const status = data.status.status;
+        
+        let vipBadge = '';
+        if (hostInfo && hostInfo.listening_ips) {
+            const vipIps = hostInfo.listening_ips.filter(ip => ip.is_vip);
+            if (vipIps.length > 0) {
+                const tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
+                vipBadge = `<span class="vip-badge" title="Holds VIP(s): ${tooltips}">VIP</span>`;
+            }
+        }
+        
+        let contentHtml = '';
+        if (!status.is_running) {
+            contentHtml = `
+                <div class="sync-status unsynced" style="margin-top: 2rem;">
+                    Daemon Offline
+                </div>
+            `;
+        } else if (status.tracking) {
+            const offsetMs = (status.tracking.system_time_offset_sec * 1000).toFixed(3);
+            const rmsMs = (status.tracking.rms_offset_sec * 1000).toFixed(3);
+            const isSynced = status.tracking.stratum < 16;
+            
+            contentHtml = `
+                <div class="metric">
+                    <span class="metric-label">Stratum</span>
+                    <span>${status.tracking.stratum}</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Offset</span>
+                    <span>${offsetMs} ms</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">RMS</span>
+                    <span>${rmsMs} ms</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Ref ID</span>
+                    <span>${status.tracking.reference_id}</span>
+                </div>
+                
+                <div class="cluster-sparkline-container" style="margin: 1rem 0; height: 40px;">
+                    <canvas id="cluster-spark-${idx}" width="250" height="40"></canvas>
+                </div>
+                
+                <div class="sync-status ${isSynced ? 'synced' : 'unsynced'}">
+                    ${isSynced ? 'Synchronized' : 'Unsynchronized'}
+                </div>
+            `;
+        } else {
+            contentHtml = `
+                <div class="sync-status unsynced" style="margin-top: 2rem;">
+                    Tracking Unavailable
+                </div>
+            `;
+        }
+        
+        html += `
+            <div class="cluster-card">
+                <h3>${titleHtml} ${vipBadge}</h3>
+                <div class="node-ip">${node.ip}</div>
+                ${contentHtml}
+            </div>
+        `;
+    });
+    
+    gridEl.innerHTML = html;
+    
+    // Draw sparklines for cluster nodes
+    clusterNodes.forEach((node, idx) => {
+        const data = clusterDataCache[node.ip];
+        if (data && data.status && data.status.status && data.status.status.tracking) {
+            drawClusterSparkline(`cluster-spark-${idx}`, data.history);
+        }
+    });
+}
+
+function drawClusterSparkline(canvasId, history) {
+    if (!history || history.length === 0) return;
+    
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    
+    // Extract system offsets from history
+    const dataPoints = [];
+    history.forEach(hist => {
+        if (hist.tracking && hist.tracking.system_time_offset_sec != null) {
+            dataPoints.push(hist.tracking.system_time_offset_sec * 1000);
+        }
+    });
+    
+    if (dataPoints.length === 0) return;
+    
+    const width = canvas.width;
+    const height = canvas.height;
+    
+    let min = Math.min(...dataPoints);
+    let max = Math.max(...dataPoints);
+    
+    min = Math.min(min, 0);
+    max = Math.max(max, 0);
+    
+    const range = max - min === 0 ? 1 : max - min;
+    
+    ctx.clearRect(0, 0, width, height);
+    
+    // Draw 0 line
+    if (min <= 0 && max >= 0) {
+        let yZero = height - (((0 - min) / range) * (height - 4) + 2);
+        if (max === 0 && min === 0) {
+            yZero = height / 2;
+        }
+
+        ctx.beginPath();
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1;
+        ctx.moveTo(0, yZero);
+        ctx.lineTo(width, yZero);
+        ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 1.5;
+    
+    const xStep = width / Math.max(1, (dataPoints.length - 1));
+    
+    dataPoints.forEach((val, i) => {
+        const x = i * xStep;
+        let y = height - (((val - min) / range) * (height - 4) + 2);
+        if (max === min) {
+            y = height / 2;
+        }
+
+        if (i === 0) {
+            ctx.moveTo(x, y);
+            if (dataPoints.length === 1) {
+                ctx.lineTo(width, y);
+            }
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    
+    ctx.stroke();
+}
+
+// Add to setInterval loop
+setInterval(() => {
+    if (currentView === 'cluster') {
+        clusterNodes.forEach(node => {
+            fetchClusterNodeData(node.ip);
+        });
+    }
+}, 10000);
+
+// Initial cluster fetch
+fetchClusterNodes();

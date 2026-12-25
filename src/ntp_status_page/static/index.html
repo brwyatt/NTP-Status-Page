@@ -9,6 +9,10 @@
 <body>
     <div class="container">
         <header>
+            <div class="view-toggle">
+                <button id="btn-local-view" class="active">Local Node</button>
+                <button id="btn-cluster-view">Cluster View</button>
+            </div>
             <h1>NTP Status Page</h1>
             <div id="host-info" class="host-info">
                 Loading host info...
@@ -38,6 +42,12 @@
                 </div>
             </section>
         </main>
+        
+        <div id="cluster-view-container" style="display: none;">
+            <div id="cluster-grid" class="cluster-grid">
+                <!-- Cluster cards will be rendered here -->
+            </div>
+        </div>
     </div>
     
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
