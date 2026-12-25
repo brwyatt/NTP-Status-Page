@@ -37,15 +37,20 @@ async function fetchTime() {
 
 // Global history cache so renderStatus can build the mini sparklines
 let globalHistoryCache = [];
+let globalLocalStatus = null;
 let peerVipCache = {}; // ip -> badge html
 
 async function fetchStatus() {
     try {
         const response = await fetch('/api/v1/status');
         const data = await response.json();
+        globalLocalStatus = data.status;
         
         updateHostInfo(data.host);
         renderStatus(data.status);
+        if (currentView === 'cluster') {
+            renderClusterView();
+        }
     } catch (e) {
         console.error("Failed to fetch status", e);
     }
@@ -62,8 +67,10 @@ async function fetchHistoryAndDrawGraphs() {
         
         renderGraphs(globalHistoryCache);
         
-        // If we just got history, we might want to re-render the status to draw the sparklines if status already loaded
-        // But the regular fetchStatus interval will catch up anyway.
+        document.querySelectorAll('canvas[id^="spark-"]').forEach(canvas => {
+            const addr = canvas.getAttribute('data-address');
+            if (addr) drawSparkline(canvas.id, addr);
+        });
     } catch (e) {
         console.error("Failed to fetch history for graphs", e);
     }
@@ -258,7 +265,7 @@ function renderStatus(status) {
                     <td class="offset-cell">
                         <span class="offset-val">${offsetText}</span>
                         <div class="sparkline-container">
-                            <canvas id="${canvasId}" width="60" height="20"></canvas>
+                            <canvas id="${canvasId}" data-address="${src.address}" width="60" height="20"></canvas>
                         </div>
                     </td>
                 </tr>
@@ -607,14 +614,12 @@ function renderClusterView() {
     
     clusterNodes.forEach((node, idx) => {
         const data = clusterDataCache[node.ip];
-        const isSelf = data && data.status && data.status.host && data.status.host.server_ip === node.ip;
+        
         
         let titleHtml = node.hostname || node.ip;
         
         if (!data || !data.status) {
-            let tagsHtml = `<div class="node-tags">`;
-            if (isSelf) tagsHtml += `<span class="node-tag type-local">Self</span>`;
-            tagsHtml += `</div>`;
+            let tagsHtml = `<div class="node-tags"></div>`;
             
             html += `
                 <div class="cluster-card">
@@ -633,27 +638,39 @@ function renderClusterView() {
         const status = data.status.status;
         
         let tagsHtml = `<div class="node-tags">`;
-        if (isSelf) {
-            tagsHtml += `<span class="node-tag type-local">Self</span>`;
+        
+        // Source tags relative to local node
+        if (globalLocalStatus && globalLocalStatus.sources) {
+            const src = globalLocalStatus.sources.find(s => s.address === node.ip);
+            if (src) {
+                const modeInfo = {
+                    server: 'SRV',
+                    peer: 'PEER',
+                    local: 'REF',
+                }[src.mode] || 'Unknown';
+                tagsHtml += `<span class="mode-badge mode-${src.mode}">${modeInfo}</span>`;
+                
+                let stateClass = src.state.toLowerCase();
+                const stateLabels = {
+                    'selected': 'Selected',
+                    'candidate': 'Candidate',
+                    'unselected': 'Backup',
+                    'falseticker': 'Falseticker',
+                    'variable': 'Variable',
+                    'unreachable': 'Unreachable',
+                    'invalid': 'Invalid',
+                    'discarded': 'Discarded'
+                };
+                let stateText = stateLabels[stateClass] || src.state;
+                tagsHtml += `<span class="state-tag state-tag-${stateClass}">${stateText}</span>`;
+            }
         }
         
         if (hostInfo && hostInfo.listening_ips) {
             const vipIps = hostInfo.listening_ips.filter(ip => ip.is_vip);
             if (vipIps.length > 0) {
                 const tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
-                tagsHtml += `<span class="node-tag vip" title="Holds VIP(s): ${tooltips}">VIP</span>`;
-            }
-        }
-        
-        // Status tags based on actual daemon state
-        if (status && status.daemon_running === false) {
-            tagsHtml += `<span class="node-tag status-unsynced">Daemon Offline</span>`;
-        } else if (status && status.tracking) {
-            const isSynced = status.tracking.stratum < 16;
-            if (isSynced) {
-                tagsHtml += `<span class="node-tag status-synced">Synchronized</span>`;
-            } else {
-                tagsHtml += `<span class="node-tag status-unsynced">Unsynchronized</span>`;
+                tagsHtml += `<span class="vip-badge" style="margin-left:0; margin-right:4px;" title="Holds VIP(s): ${tooltips}">VIP</span>`;
             }
         }
         

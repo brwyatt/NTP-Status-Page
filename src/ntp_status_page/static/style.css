@@ -386,3 +386,24 @@ th {
     background-color: rgba(239, 68, 68, 0.1);
     color: var(--danger-color);
 }
+
+/* Cluster Node Status Tags */
+.state-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    color: #fff;
+    margin-right: 4px;
+}
+.state-tag-selected { background-color: #22c55e; } /* green */
+.state-tag-candidate { background-color: #3b82f6; } /* blue */
+.state-tag-unselected { background-color: #0d9488; } /* teal */
+.state-tag-falseticker { background-color: #ef4444; } /* red */
+.state-tag-variable { background-color: #f59e0b; } /* orange */
+.state-tag-unreachable { background-color: #dc2626; } /* darker red */
+.state-tag-invalid { background-color: #eab308; } /* yellow */
+.state-tag-discarded { background-color: #94a3b8; } /* slate */
+.state-tag-unknown { background-color: #64748b; } /* slate */
