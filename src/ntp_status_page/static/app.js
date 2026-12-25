@@ -454,34 +454,23 @@ function renderGraphs(history) {
     }
 }
 
-function drawSparkline(canvasId, sourceAddress) {
+function drawSparklineGraph(canvasId, linesData) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     
-    // Extract the offsets for this specific source from the history
-    const dataPoints = [];
-    globalHistoryCache.forEach(hist => {
-        if (!hist.sources) return;
-        const src = hist.sources.find(s => s.address === sourceAddress);
-        if (src && src.offset_sec != null) {
-            dataPoints.push(src.offset_sec * 1000);
-        }
-    });
-    
-    if (dataPoints.length === 0) return;
+    if (linesData.length === 0 || linesData[0].points.length === 0) return;
     
     const width = canvas.width;
     const height = canvas.height;
     
-    // Find min and max for scaling
-    let min = Math.min(...dataPoints);
-    let max = Math.max(...dataPoints);
+    let allPoints = [];
+    linesData.forEach(line => {
+        allPoints = allPoints.concat(line.points);
+    });
     
-    // Ensure 0 is always visible in the sparkline
-    min = Math.min(min, 0);
-    max = Math.max(max, 0);
-    
+    let min = Math.min(...allPoints, 0);
+    let max = Math.max(...allPoints, 0);
     const range = max - min === 0 ? 1 : max - min; // avoid div by 0
     
     ctx.clearRect(0, 0, width, height);
@@ -489,8 +478,6 @@ function drawSparkline(canvasId, sourceAddress) {
     // Draw a faint horizontal line at 0
     if (min <= 0 && max >= 0) {
         let yZero = height - (((0 - min) / range) * (height - 4) + 2);
-        
-        // If max == min == 0, the single line will be drawn at the center
         if (max === 0 && min === 0) {
             yZero = height / 2;
         }
@@ -503,33 +490,52 @@ function drawSparkline(canvasId, sourceAddress) {
         ctx.stroke();
     }
 
-    ctx.beginPath();
-    ctx.strokeStyle = '#3b82f6'; // blue-500
-    ctx.lineWidth = 1.5;
+    const xStep = width / Math.max(1, (linesData[0].points.length - 1));
     
-    const xStep = width / Math.max(1, (dataPoints.length - 1));
-    
-    dataPoints.forEach((val, i) => {
-        const x = i * xStep;
-        // Invert Y so higher values are higher on the canvas (smaller Y)
-        let y = height - (((val - min) / range) * (height - 4) + 2); // 2px padding top/bottom
+    linesData.forEach(line => {
+        ctx.beginPath();
+        ctx.strokeStyle = line.color;
+        ctx.lineWidth = 1.5;
         
-        // If max == min, center it vertically
-        if (max === min) {
-            y = height / 2;
-        }
-
-        if (i === 0) {
-            ctx.moveTo(x, y);
-            if (dataPoints.length === 1) {
-                ctx.lineTo(width, y); // draw horizontal line if only 1 point
+        line.points.forEach((val, i) => {
+            const x = i * xStep;
+            // Invert Y so higher values are higher on the canvas (smaller Y)
+            let y = height - (((val - min) / range) * (height - 4) + 2);
+            
+            // If max == min, center it vertically
+            if (max === min) {
+                y = height / 2;
             }
-        } else {
-            ctx.lineTo(x, y);
+
+            if (i === 0) {
+                ctx.moveTo(x, y);
+                if (line.points.length === 1) {
+                    ctx.lineTo(width, y); // draw horizontal line if only 1 point
+                }
+            } else {
+                ctx.lineTo(x, y);
+            }
+        });
+        
+        ctx.stroke();
+    });
+}
+
+function drawSparkline(canvasId, sourceAddress) {
+    const dataPoints = [];
+    globalHistoryCache.forEach(hist => {
+        if (!hist.sources) return;
+        const src = hist.sources.find(s => s.address === sourceAddress);
+        if (src && src.offset_sec != null) {
+            dataPoints.push(src.offset_sec * 1000);
         }
     });
     
-    ctx.stroke();
+    if (dataPoints.length > 0) {
+        drawSparklineGraph(canvasId, [
+            { points: dataPoints, color: '#3b82f6' }
+        ]);
+    }
 }
 
 
@@ -755,11 +761,6 @@ function renderClusterView() {
 function drawClusterSparkline(canvasId, history) {
     if (!history || history.length === 0) return;
     
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    
-    // Extract system offsets and RMS from history
     const dataPoints = [];
     const rmsPoints = [];
     history.forEach(hist => {
@@ -769,75 +770,12 @@ function drawClusterSparkline(canvasId, history) {
         }
     });
     
-    if (dataPoints.length === 0) return;
-    
-    const width = canvas.width;
-    const height = canvas.height;
-    
-    let min = Math.min(...dataPoints, ...rmsPoints);
-    let max = Math.max(...dataPoints, ...rmsPoints);
-    
-    min = Math.min(min, 0);
-    max = Math.max(max, 0);
-    
-    const range = max - min === 0 ? 1 : max - min;
-    
-    ctx.clearRect(0, 0, width, height);
-    
-    // Draw 0 line
-    if (min <= 0 && max >= 0) {
-        let yZero = height - (((0 - min) / range) * (height - 4) + 2);
-        if (max === 0 && min === 0) {
-            yZero = height / 2;
-        }
-
-        ctx.beginPath();
-        ctx.strokeStyle = '#e5e7eb';
-        ctx.lineWidth = 1;
-        ctx.moveTo(0, yZero);
-        ctx.lineTo(width, yZero);
-        ctx.stroke();
+    if (dataPoints.length > 0) {
+        drawSparklineGraph(canvasId, [
+            { points: rmsPoints, color: 'rgba(234, 88, 12, 0.8)' },
+            { points: dataPoints, color: '#3b82f6' }
+        ]);
     }
-
-    const xStep = width / Math.max(1, (dataPoints.length - 1));
-
-    // Draw RMS line
-    ctx.beginPath();
-    ctx.strokeStyle = 'rgba(234, 88, 12, 0.8)'; // orange-600
-    ctx.lineWidth = 1.5;
-    rmsPoints.forEach((val, i) => {
-        const x = i * xStep;
-        let y = height - (((val - min) / range) * (height - 4) + 2);
-        if (max === min) {
-            y = height / 2;
-        }
-        if (i === 0) {
-            ctx.moveTo(x, y);
-            if (rmsPoints.length === 1) ctx.lineTo(width, y);
-        } else {
-            ctx.lineTo(x, y);
-        }
-    });
-    ctx.stroke();
-
-    // Draw System Offset line
-    ctx.beginPath();
-    ctx.strokeStyle = '#3b82f6';
-    ctx.lineWidth = 1.5;
-    dataPoints.forEach((val, i) => {
-        const x = i * xStep;
-        let y = height - (((val - min) / range) * (height - 4) + 2);
-        if (max === min) {
-            y = height / 2;
-        }
-        if (i === 0) {
-            ctx.moveTo(x, y);
-            if (dataPoints.length === 1) ctx.lineTo(width, y);
-        } else {
-            ctx.lineTo(x, y);
-        }
-    });
-    ctx.stroke();
 }
 
 // Add to setInterval loop
