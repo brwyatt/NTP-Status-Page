@@ -152,7 +152,6 @@ def create_app() -> FastAPI:
         """Lightweight endpoint returning just the host and listener info."""
         return host_info
 
-
     async def fetch_from_node(ip: str, path: str):
         hostname = await resolver.resolve_ip(ip)
         urls_to_try = []
@@ -161,7 +160,6 @@ def create_app() -> FastAPI:
 
         urls_to_try.append((f"http://{ip}{path}", False))
         urls_to_try.append((f"http://{ip}:8000{path}", False))
-
 
         last_err = None
         for url, verify in urls_to_try:
@@ -184,6 +182,44 @@ def create_app() -> FastAPI:
         """Proxy to fetch listener info from a recognized cluster node or chrony source."""
         verify_cluster_node_access(ip, collector)
         return await fetch_from_node(ip, "/api/v1/listeners")
+
+    @app.get("/api/v1/cluster/nodes")
+    async def list_cluster_nodes(collector: NTPCollector = Depends(get_collector)) -> list[dict]:
+        """List all known cluster nodes (configured + discovered sources)."""
+        status = collector.get_current()
+        nodes = set(settings.cluster_nodes)
+
+        if status:
+            for s in status.sources:
+                nodes.add(s.address)
+
+        # Resolve names for them
+        result = []
+        for ip in nodes:
+            # Note: We can't await resolver here synchronously unless we do it correctly.
+            # Wait, `resolver.resolve_ip` is async.
+            hostname = await resolver.resolve_ip(ip)
+            result.append({"ip": ip, "hostname": hostname if hostname != ip else None})
+
+        return result
+
+    @app.get("/api/v1/cluster/nodes/{ip}/status")
+    async def get_cluster_node_status(
+        ip: str,
+        collector: NTPCollector = Depends(get_collector),
+    ):
+        """Proxy to fetch status from a recognized cluster node or chrony source."""
+        verify_cluster_node_access(ip, collector)
+        return await fetch_from_node(ip, "/api/v1/status")
+
+    @app.get("/api/v1/cluster/nodes/{ip}/history")
+    async def get_cluster_node_history(
+        ip: str,
+        collector: NTPCollector = Depends(get_collector),
+    ):
+        """Proxy to fetch history from a recognized cluster node or chrony source."""
+        verify_cluster_node_access(ip, collector)
+        return await fetch_from_node(ip, "/api/v1/history")
 
     @app.get("/api/v1/status", response_model=CurrentStatusResponse)
     async def get_current_status(
