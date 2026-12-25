@@ -131,7 +131,7 @@ def verify_cluster_node_access(ip: str, collector: NTPCollector) -> None:
         raise HTTPException(status_code=503, detail="NTP status not available")
 
     # SSRF protection: allow queries to configured cluster nodes OR current sources
-    is_known = ip in settings.cluster_nodes or any(s.ip == ip for s in status.sources)
+    is_known = ip in settings.cluster_nodes or any(s.address == ip for s in status.sources)
     if not is_known:
         raise HTTPException(status_code=403, detail="IP not recognized as a cluster node or source")
 
