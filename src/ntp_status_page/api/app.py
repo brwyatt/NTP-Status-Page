@@ -115,6 +115,14 @@ async def get_host_info(request: Request) -> HostInfo:
                 is_vip = assignment.get("is_vip", False)
                 break
 
+    # If accessed via VIP, the local tile should still use the host's actual IP
+    if listening_ips:
+        non_vips = [addr for addr in listening_ips if not addr.get("is_vip")]
+        if non_vips:
+            server_ip = non_vips[0]["ip"]
+        else:
+            server_ip = listening_ips[0]["ip"]
+
     return HostInfo(
         hostname=base_info.hostname,
         server_ip=server_ip,
@@ -200,19 +208,18 @@ def create_app() -> FastAPI:
 
         # Add local node explicitly
         try:
-            base_info = host_info
-            if base_info.server_ip and base_info.server_ip != "127.0.0.1":
-                nodes.add(base_info.server_ip)
-            else:
-                # Get the first non-loopback listening IP as the local node IP
-                listening = await get_listening_ips(resolver)
-                if listening:
-                    nodes.add(listening[0]["ip"])
+            listening = await get_listening_ips(resolver)
+            if listening:
+                non_vips = [addr for addr in listening if not addr["is_vip"]]
+                if non_vips:
+                    nodes.add(non_vips[0]["ip"])
                 else:
-                    local_host = socket.gethostname()
-                    local_ip = socket.gethostbyname(local_host)
-                    if local_ip != "127.0.0.1":
-                        nodes.add(local_ip)
+                    nodes.add(listening[0]["ip"])
+            else:
+                local_host = socket.gethostname()
+                local_ip = socket.gethostbyname(local_host)
+                if local_ip != "127.0.0.1":
+                    nodes.add(local_ip)
         except Exception:
             pass
 

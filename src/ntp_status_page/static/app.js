@@ -38,6 +38,7 @@ async function fetchTime() {
 // Global history cache so renderStatus can build the mini sparklines
 let globalHistoryCache = [];
 let globalLocalStatus = null;
+let globalLocalHost = null;
 let peerVipCache = {}; // ip -> badge html
 
 async function fetchStatus() {
@@ -45,6 +46,7 @@ async function fetchStatus() {
         const response = await fetch('/api/v1/status');
         const data = await response.json();
         globalLocalStatus = data.status;
+        globalLocalHost = data.host;
         
         updateHostInfo(data.host);
         renderStatus(data.status);
@@ -67,7 +69,7 @@ async function fetchHistoryAndDrawGraphs() {
         
         renderGraphs(globalHistoryCache);
         
-        document.querySelectorAll('canvas[id^="spark-"]').forEach(canvas => {
+        document.querySelectorAll('canvas[id^="sparkline-"]').forEach(canvas => {
             const addr = canvas.getAttribute('data-address');
             if (addr) drawSparkline(canvas.id, addr);
         });
@@ -638,6 +640,11 @@ function renderClusterView() {
         const status = data.status.status;
         
         let tagsHtml = `<div class="node-tags">`;
+        
+        // Check if this is the self node
+        if (globalLocalHost && globalLocalHost.server_ip === node.ip) {
+            tagsHtml += `<span class="mode-badge mode-ref" style="background: var(--primary-color);">Self</span>`;
+        }
         
         // Source tags relative to local node
         if (globalLocalStatus && globalLocalStatus.sources) {
