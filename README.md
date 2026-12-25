@@ -61,3 +61,14 @@ If you find a bug, it's the maintainer's bug, not the tool's. Please open an iss
 ## 📄 License
 
 This project is licensed under the **Mozilla Public License 2.0** (MPL-2.0). See the [LICENSE](LICENSE) file for details.
+
+## 🔒 Security Considerations: Cluster View Proxy
+
+When configured with `NTP_CLUSTER_NODES`, the application acts as an HTTP proxy to aggregate data from peer NTP servers. To minimize security risks and deal with self-signed or unavailable certificates across homelab environments, it uses the following fallback strategy when contacting peers:
+1. **`https://{hostname}` (Verified SSL)**: If reverse DNS successfully resolves the peer's IP to a hostname, it tries HTTPS verifying the SSL certificate.
+2. **`http://{ip}`**: Falls back to standard HTTP on port 80.
+3. **`http://{ip}:8000`**: Finally, falls back to HTTP on port 8000 (often used in local development/direct backend binds).
+
+**Security Implications**:
+- **SSRF (Server-Side Request Forgery)**: The proxy endpoint restricts requests *only* to IPs explicitly configured in `NTP_CLUSTER_NODES` or discovered via NTP peer associations (`chronyc sources`). It will refuse to proxy requests to any arbitrary IP.
+- **Unencrypted Fallback**: Because nodes in local homelabs may not have valid certificates for bare IPs, the proxy intentionally falls back to unencrypted HTTP. Do not run this across untrusted networks where intercepting NTP status data could be sensitive.

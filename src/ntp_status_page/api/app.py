@@ -155,13 +155,13 @@ def create_app() -> FastAPI:
 
     async def fetch_from_node(ip: str, path: str):
         hostname = await resolver.resolve_ip(ip)
-
         urls_to_try = []
         if hostname != ip:
             urls_to_try.append((f"https://{hostname}{path}", True))
 
-        urls_to_try.append((f"https://{ip}{path}", False))
+        urls_to_try.append((f"http://{ip}{path}", False))
         urls_to_try.append((f"http://{ip}:8000{path}", False))
+
 
         last_err = None
         for url, verify in urls_to_try:

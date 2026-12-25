@@ -43,7 +43,7 @@ h1 {
     color: #94a3b8;
 }
 
-.host-info .vip-badge {
+.vip-badge {
     background-color: var(--vip-color);
     color: #000;
     padding: 2px 6px;
