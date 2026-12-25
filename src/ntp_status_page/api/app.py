@@ -152,6 +152,30 @@ def create_app() -> FastAPI:
         """Lightweight endpoint returning just the host and listener info."""
         return host_info
 
+
+    async def fetch_from_node(ip: str, path: str):
+        hostname = await resolver.resolve_ip(ip)
+
+        urls_to_try = []
+        if hostname != ip:
+            urls_to_try.append((f"https://{hostname}{path}", True))
+
+        urls_to_try.append((f"https://{ip}{path}", False))
+        urls_to_try.append((f"http://{ip}:8000{path}", False))
+
+        last_err = None
+        for url, verify in urls_to_try:
+            try:
+                async with httpx2.AsyncClient(timeout=2.0, verify=verify) as client:
+                    resp = await client.get(url)
+                    resp.raise_for_status()
+                    return resp.json()
+            except httpx2.HTTPError as err:
+                last_err = err
+                continue
+
+        raise HTTPException(status_code=502, detail="Failed to fetch from source") from last_err
+
     @app.get("/api/v1/cluster/nodes/{ip}/listeners", response_model=HostInfo)
     async def get_cluster_node_listeners(
         ip: str,
@@ -159,14 +183,7 @@ def create_app() -> FastAPI:
     ) -> HostInfo:
         """Proxy to fetch listener info from a recognized cluster node or chrony source."""
         verify_cluster_node_access(ip, collector)
-
-        try:
-            async with httpx2.AsyncClient(timeout=2.0) as client:
-                resp = await client.get(f"http://{ip}:8000/api/v1/listeners")
-                resp.raise_for_status()
-                return resp.json()
-        except httpx2.HTTPError as err:
-            raise HTTPException(status_code=502, detail="Failed to fetch from source") from err
+        return await fetch_from_node(ip, "/api/v1/listeners")
 
     @app.get("/api/v1/status", response_model=CurrentStatusResponse)
     async def get_current_status(

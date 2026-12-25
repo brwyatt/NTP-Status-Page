@@ -245,7 +245,7 @@ function renderStatus(status) {
                         </div>
                     </td>
                     <td>${modeHtml}</td>
-                    <td>${src.address} <span class="vip-container"></span></td>
+                    <td>${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address} <span class="vip-container"></span></td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
                     <td>${reachHtml}</td>
