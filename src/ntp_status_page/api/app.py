@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-import httpx
+import httpx2
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
@@ -161,11 +161,11 @@ def create_app() -> FastAPI:
         verify_cluster_node_access(ip, collector)
 
         try:
-            async with httpx.AsyncClient(timeout=2.0) as client:
+            async with httpx2.AsyncClient(timeout=2.0) as client:
                 resp = await client.get(f"http://{ip}:8000/api/v1/listeners")
                 resp.raise_for_status()
                 return resp.json()
-        except httpx.HTTPError as err:
+        except httpx2.HTTPError as err:
             raise HTTPException(status_code=502, detail="Failed to fetch from source") from err
 
     @app.get("/api/v1/status", response_model=CurrentStatusResponse)
