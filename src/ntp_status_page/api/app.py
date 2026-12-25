@@ -208,13 +208,8 @@ def create_app() -> FastAPI:
 
         # Add local node explicitly
         try:
-            listening = await get_listening_ips(resolver)
-            if listening:
-                non_vips = [addr for addr in listening if not addr["is_vip"]]
-                if non_vips:
-                    nodes.add(non_vips[0]["ip"])
-                else:
-                    nodes.add(listening[0]["ip"])
+            if host_info.server_ip:
+                nodes.add(host_info.server_ip)
             else:
                 local_host = socket.gethostname()
                 local_ip = socket.gethostbyname(local_host)
