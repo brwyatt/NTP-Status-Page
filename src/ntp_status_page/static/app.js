@@ -37,6 +37,7 @@ async function fetchTime() {
 
 // Global history cache so renderStatus can build the mini sparklines
 let globalHistoryCache = [];
+let peerVipCache = {}; // ip -> badge html
 
 async function fetchStatus() {
     try {
@@ -109,12 +110,16 @@ async function fetchSourceListeners(ip) {
         let hostInfo = await res.json();
         
         let vipIps = (hostInfo.listening_ips || []).filter(item => item.is_vip);
+        let badgeHtml = '';
         if (vipIps.length > 0) {
-            let container = document.querySelector(`tr[data-source-ip="${ip}"] .vip-container`);
-            if (container) {
-                let tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
-                container.innerHTML = `<span class="vip-badge" title="Holds VIP(s): ${tooltips}">VIP</span>`;
-            }
+            let tooltips = vipIps.map(v => `${v.ip}${v.rdns ? ` (${v.rdns})` : ''}`).join(", ");
+            badgeHtml = `<span class="vip-badge" title="Holds VIP(s): ${tooltips}">VIP</span>`;
+        }
+        
+        peerVipCache[ip] = badgeHtml;
+        let container = document.querySelector(`tr[data-source-ip="${ip}"] .vip-container`);
+        if (container && container.innerHTML !== badgeHtml) {
+            container.innerHTML = badgeHtml;
         }
     } catch (e) {
         // Silently ignore fetch errors for peers
@@ -245,7 +250,7 @@ function renderStatus(status) {
                         </div>
                     </td>
                     <td>${modeHtml}</td>
-                    <td>${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address} <span class="vip-container"></span></td>
+                    <td>${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address} <span class="vip-container">${peerVipCache[src.address] || ''}</span></td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
                     <td>${reachHtml}</td>
