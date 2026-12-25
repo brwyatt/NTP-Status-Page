@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     storage_type: Literal["memory", "sqlite"] = "memory"
     storage_path: str = ":memory:"
 
+    # Cluster configuration
+    cluster_nodes: list[str] = []
+
     model_config = SettingsConfigDict(env_prefix="NTP_", env_file=".env", env_file_encoding="utf-8")
 
 
