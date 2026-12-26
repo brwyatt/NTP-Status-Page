@@ -1,3 +1,9 @@
+
+function getExternalLinkHtml(address, hostname) {
+    const url = hostname ? `https://${hostname}/` : `http://${address}/`;
+    return `<a href="${url}" target="_blank" class="ext-link" title="Open Status Page" style="margin-left: 0.5rem; color: var(--primary-color); opacity: 0.8; transition: opacity 0.2s; display: inline-flex; align-items: center; vertical-align: middle;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>`;
+}
+
 async function fetchTime() {
     try {
         const response = await fetch('/api/v1/time');
@@ -260,7 +266,11 @@ function renderStatus(status) {
                         </div>
                     </td>
                     <td>${modeHtml}</td>
-                    <td>${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address} <span class="vip-container">${peerVipCache[src.address] || ''}</span></td>
+                    <td>
+                        ${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address}
+                        <span class="vip-container">${peerVipCache[src.address] || ''}</span>
+                        ${clusterNodes.some(n => n.ip === src.address || n.hostname === src.hostname) ? getExternalLinkHtml(src.address, src.hostname) : ''}
+                    </td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
                     <td>${reachHtml}</td>
@@ -625,7 +635,7 @@ function renderClusterView() {
         const data = clusterDataCache[node.ip];
         
         
-        let titleHtml = node.hostname || node.ip;
+        let titleHtml = (node.hostname || node.ip) + getExternalLinkHtml(node.ip, node.hostname);
         
         if (!data || !data.status) {
             let tagsHtml = `<div class="node-tags"></div>`;
