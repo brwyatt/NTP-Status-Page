@@ -1,7 +1,7 @@
 
 function getExternalLinkHtml(address, hostname) {
     const url = hostname ? `https://${hostname}/` : `http://${address}/`;
-    return `<a href="${url}" target="_blank" class="ext-link" title="Open Status Page" style="margin-left: 0.5rem; color: var(--primary-color); opacity: 0.8; transition: opacity 0.2s; display: inline-flex; align-items: center; vertical-align: middle;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>`;
+    return `<a href="${url}" target="_blank" class="ext-link" title="Open Status Page" style="margin-left: 0.5rem; color: var(--primary-color); opacity: 0.8; transition: opacity 0.2s; display: inline-flex; align-items: center; vertical-align: baseline; flex-shrink: 0;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>`;
 }
 
 async function fetchTime() {
@@ -267,9 +267,11 @@ function renderStatus(status) {
                     </td>
                     <td>${modeHtml}</td>
                     <td>
-                        ${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address}
-                        <span class="vip-container">${peerVipCache[src.address] || ''}</span>
-                        ${clusterNodes.some(n => n.ip === src.address || n.hostname === src.hostname) ? getExternalLinkHtml(src.address, src.hostname) : ''}
+                        <div style="display: flex; align-items: center; gap: 0.25rem;">
+                            <span>${src.hostname ? `${src.hostname} <small>(${src.address})</small>` : src.address}</span>
+                            <span class="vip-container">${peerVipCache[src.address] || ''}</span>
+                            ${clusterNodes.some(n => n.ip === src.address || n.hostname === src.hostname) ? getExternalLinkHtml(src.address, src.hostname) : ''}
+                        </div>
                     </td>
                     <td>${src.stratum}</td>
                     <td>${src.poll_interval_sec}s</td>
@@ -585,6 +587,10 @@ async function fetchClusterNodes() {
         const response = await fetch('/api/v1/cluster/nodes');
         if (response.ok) {
             clusterNodes = await response.json();
+            // Re-render local status table now that we know the cluster nodes, if it's already rendered
+            if (globalLocalStatus) {
+                renderStatus(globalLocalStatus);
+            }
             // Fetch data for all nodes
             clusterNodes.forEach(node => {
                 fetchClusterNodeData(node.ip);
