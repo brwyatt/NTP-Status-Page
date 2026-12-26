@@ -407,3 +407,17 @@ th {
 .state-tag-invalid { background-color: #eab308; } /* yellow */
 .state-tag-discarded { background-color: #94a3b8; } /* slate */
 .state-tag-unknown { background-color: #64748b; } /* slate */
+
+.ext-link {
+    color: var(--accent);
+    opacity: 0.6;
+    transition: opacity 0.2s, color 0.2s;
+    vertical-align: middle;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 4px;
+}
+.ext-link:hover {
+    opacity: 1;
+    color: var(--accent-light, #7dd3fc);
+}

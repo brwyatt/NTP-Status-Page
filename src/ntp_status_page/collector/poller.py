@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from ntp_status_page.api.ip_resolver import resolver
 from ntp_status_page.backends.abc import NTPBackend
+from ntp_status_page.collector.health import detector
 from ntp_status_page.collector.storage import MemoryStorage, StorageBackend
 from ntp_status_page.models.ntp import NTPDaemonStatus
 
@@ -72,7 +73,15 @@ class NTPCollector:
                     new_sources = []
                     for source in status.sources:
                         hostname = await resolver.resolve_ip(source.address)
-                        new_sources.append(source.model_copy(update={"hostname": hostname if hostname != source.address else None}))
+                        status_page_url = await detector.get_status_page_url(source.address)
+                        new_sources.append(
+                            source.model_copy(
+                                update={
+                                    "hostname": hostname if hostname != source.address else None,
+                                    "status_page_url": status_page_url,
+                                }
+                            )
+                        )
                     status = status.model_copy(update={"sources": new_sources})
 
                 self.storage.append(status)

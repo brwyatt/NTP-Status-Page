@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ntp_status_page.api.ip_resolver import get_listening_ips, resolver
 from ntp_status_page.backends.chrony import ChronyBackend
+from ntp_status_page.collector.health import detector
 from ntp_status_page.collector.poller import NTPCollector
 from ntp_status_page.collector.storage import MemoryStorage, SqliteStorage
 from ntp_status_page.config import settings
@@ -226,10 +227,11 @@ def create_app() -> FastAPI:
         # Resolve names for them
         result = []
         for ip in nodes:
-            # Note: We can't await resolver here synchronously unless we do it correctly.
-            # Wait, `resolver.resolve_ip` is async.
             hostname = await resolver.resolve_ip(ip)
-            result.append({"ip": ip, "hostname": hostname if hostname != ip else None})
+            status_page_url = await detector.get_status_page_url(ip)
+            result.append(
+                {"ip": ip, "hostname": hostname if hostname != ip else None, "status_page_url": status_page_url}
+            )
 
         return result
 
